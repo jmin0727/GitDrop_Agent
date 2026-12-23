@@ -4,7 +4,7 @@ from datetime import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-# 1. 로깅 설정 (배치 작업 기록용)
+# 1. 로깅 설정 (작업 기록용)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -71,7 +71,6 @@ if __name__ == "__main__":
     batch.start()
 
     try:
-        # 메인 스레드가 종료되지 않도록 유지
         while True:
             time.sleep(1)
     except (KeyboardInterrupt, SystemExit):
