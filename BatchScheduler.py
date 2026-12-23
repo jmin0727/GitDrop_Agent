@@ -4,6 +4,7 @@ from datetime import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+# ----------
 # 1. 로깅 설정 (배치 작업 기록용)
 logging.basicConfig(
     level=logging.INFO,
@@ -65,7 +66,7 @@ class BatchScheduler:
         logging.info("🛑 BatchScheduler를 종료합니다...")
         self.scheduler.shutdown()
 
-
+# ----------
 if __name__ == "__main__":
     batch = BatchScheduler()
     batch.start()
