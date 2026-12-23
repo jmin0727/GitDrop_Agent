@@ -3,6 +3,7 @@ import platform
 import subprocess
 import sys
 
+# -------------
 def check_system_env():
     print("=" * 50)
     print("1. OS 및 Python 환경 정보")
@@ -15,6 +16,7 @@ def check_system_env():
     print("\n" + "=" * 50)
     print("2. 주요 환경 변수 (Environment Variables)")
     print("=" * 50)
+    
     # 확인하고 싶은 환경변수 키 지정 (없으면 '설정되지 않음' 출력)
     target_envs = ["PATH", "VIRTUAL_ENV", "CONDA_DEFAULT_ENV", "CUDA_VISIBLE_DEVICES"]
     for key in target_envs:
@@ -42,6 +44,7 @@ def check_system_env():
     print("\n" + "=" * 50)
     print("4. GPU 정보 (NVIDIA / PyTorch 기준)")
     print("=" * 50)
+    # -------------
     # 방법 A: PyTorch가 설치된 경우 (딥러닝 환경에 가장 추천)
     try:
         import torch
