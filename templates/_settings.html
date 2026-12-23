@@ -1,0 +1,184 @@
+<!--=================================================================
+  ⚙️ 설정 : 3단 경로 / 원격 주소 / 저장소 준비(clone·init) / 사용자 이름 / 안전 설정
+==================================================================-->
+<style>
+.stwo{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.srow{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.srow label{font-size:13px;font-weight:700;color:var(--ink2)}
+.srow label .t{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.srow input{height:42px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:14px;outline:none;font-family:var(--mono)}
+.srow input:focus{border-color:var(--green)}
+.sacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sstat{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sstat>div{background:var(--bg);border-radius:12px;padding:12px 14px}
+.sstat b{display:block;font-size:12px;color:var(--gray);margin-bottom:4px}
+.sstat span{font-size:15px;font-weight:800}
+.ok{color:var(--green-d)} .no{color:var(--red)}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.who>div{border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;line-height:1.6}
+.who>div>b{display:block;font-size:15px;margin-bottom:6px}
+.swit{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.swit input{width:18px;height:18px}
+.steps{background:var(--bg);border-radius:12px;padding:12px 16px;margin-top:12px;font-size:13px}
+.steps ol{margin:6px 0 0;padding-left:20px;line-height:1.8}
+.idt{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+.idt th{width:84px;text-align:left;color:var(--gray);font-weight:700;padding:7px 0;border-bottom:1px solid var(--line)}
+.idt td{padding:7px 4px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:13px;word-break:break-all}
+.idt td:last-child{text-align:right;font-family:inherit;width:120px}
+.warn{margin-top:8px;font-size:13px;color:var(--red);font-weight:700}
+.perm{margin-top:10px;font-size:14px;font-weight:700}
+.perm:empty{display:none}
+.help code{font-family:var(--mono);background:var(--bg);padding:0 4px;border-radius:4px}
+@media(max-width:1100px){.stwo,.sstat,.who{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <div class="ptitle">
+    <div>
+      <h2>⚙️ 설정</h2>
+      <p>3단 폴더 경로와 원격 주소, 커밋 작성자 이름을 지정합니다. 팀원은 같은 원격 주소를 <b>내려받기(clone)</b> 해서 함께 작업하세요.</p>
+    </div>
+  </div>
+
+  <!-- 현재 상태 -->
+  <div class="card">
+    <h3>📌 현재 상태</h3>
+    <div class="sstat" id="stStat"></div>
+  </div>
+
+  <div class="stwo" style="margin-top:20px">
+    <!-- 1) 경로 -->
+    <div class="card">
+      <h3>📁 1. 3단 경로</h3>
+      <div class="srow"><label><i class="t" style="background:#2f6fb5"></i>1단 workspace (일반 작업 폴더 · 없으면 자동 생성)</label>
+        <input type="text" id="stWs" placeholder="예: C:\project\my_app\workspace"></div>
+      <div class="srow"><label><i class="t" style="background:#0a7a4a"></i>2단 local_repo (git 저장소 · 비어 있으면 아래에서 clone / init)</label>
+        <input type="text" id="stLocal" placeholder="예: C:\project\my_app\local_repo"></div>
+      <div class="sacts"><button class="btn g" onclick="ST.paths()">경로 저장</button></div>
+      <div class="help">두 폴더는 서로 달라야 하고, 한쪽이 다른 쪽 안에 있으면 안 됩니다. 경로는 <b>data_git/settings.json</b> 에 저장됩니다.</div>
+    </div>
+
+    <!-- 2) 원격 -->
+    <div class="card">
+      <h3>🌐 2. 3단 remote 주소</h3>
+      <div class="srow"><label><i class="t" style="background:#7b4fb0"></i>원격 저장소 주소 (GitHub 주소 또는 Bare 저장소 경로)</label>
+        <input type="text" id="stUrl" placeholder="예: https://github.com/팀/저장소   (토큰은 넣지 마세요)"></div>
+      <div class="sacts">
+        <button class="btn g" onclick="ST.remote()">주소 저장</button>
+        <button class="btn" onclick="ST.check()">연결 확인</button>
+      </div>
+      <div class="perm" id="stPerm"></div>
+      <div class="help">GitHub 토큰은 주소에 넣지 않고 <b>.env 의 GITHUB_TOKEN</b> 으로 자동 전달됩니다 (주소에 넣어도 저장할 때 지워집니다).
+        [연결 확인] 은 원격 연결과 함께 <b>내 토큰 계정에 쓰기(push) 권한이 있는지</b>도 확인합니다. <span id="stTok"></span></div>
+    </div>
+
+    <!-- 3) 저장소 준비 -->
+    <div class="card">
+      <h3>📦 3. 저장소 준비 (local_repo 가 비어 있을 때)</h3>
+      <div class="steps">
+        <b>👥 팀원(두 번째 사람)이 GitHub 저장소를 함께 쓰려면</b>
+        <ol>
+          <li><b>저장소 주인</b> : GitHub 저장소 › Settings › Collaborators › <b>Add people</b> 로 팀원 GitHub 아이디 초대</li>
+          <li><b>팀원</b> : 메일 또는 github.com/notifications 에서 <b>초대 수락</b> → 이제 이 저장소에 쓰기 권한이 생김</li>
+          <li><b>팀원</b> : <b>자기 계정</b>으로 classic 토큰(repo 권한) 발급 → 자기 PC 의 .env 에 GITHUB_TOKEN 저장 (주인 토큰 공유 금지)</li>
+          <li>2번에서 [연결 확인] → <b>✔ 쓰기 가능</b> 확인 후 아래 [원격에서 내려받기]</li>
+        </ol>
+      </div>
+      <div class="who">
+        <div><b>👥 두 번째 사람 : 내려받기 (clone)</b>원격에 이미 프로젝트가 있을 때. 원격의 모든 파일과 기록을 local_repo 로 복사합니다.
+          <div class="sacts"><button class="btn b" onclick="ST.clone()">⬇ 원격에서 내려받기</button></div></div>
+        <div><b>🌱 처음 만드는 사람 : 새로 만들기 (init)</b>원격 저장소가 비어 있을 때 (GitHub 에서 새로 만든 빈 저장소). 첫 push 로 원격이 채워집니다.
+          <div class="sacts"><button class="btn" onclick="ST.init()">＋ 새 저장소 만들기</button></div></div>
+      </div>
+      <div class="help">2번의 원격 주소 칸에 입력한 주소를 사용합니다. 원격에 이미 커밋이 있으면 init 은 막힙니다 (기록이 달라 push 가 거절되므로 clone 을 쓰세요).</div>
+    </div>
+
+    <!-- 4) 커밋 작성자 : 읽기 전용 -->
+    <div class="card">
+      <h3>🙋 4. 커밋 작성자 <span class="tag" style="margin-left:6px">읽기 전용 · .env 에서 설정</span></h3>
+      <table class="idt">
+        <tr><th>이름</th><td id="idName">-</td><td id="idNameSrc"></td></tr>
+        <tr><th>이메일</th><td id="idEmail">-</td><td id="idEmailSrc"></td></tr>
+        <tr><th>토큰 계정</th><td id="idLogin">-</td><td></td></tr>
+      </table>
+      <div id="idWarn"></div>
+      <div class="sacts"><button class="btn" onclick="ST.identity()">↻ .env 다시 읽기</button></div>
+      <div class="help">커밋에 붙는 <b>이름표</b>일 뿐, 저장소에 쓸 권한은 GitHub 협업자 초대·수락으로 정해집니다.
+        바꾸려면 자기 PC 의 <b>.env</b> 를 고친 뒤 [.env 다시 읽기] :
+        <code>GITHUB_TOKEN</code> (필수, 내 classic 토큰) · <code>GIT_USER_NAME</code> · <code>GIT_USER_EMAIL</code> (선택 : 없으면 토큰 계정의 이름과 GitHub noreply 이메일).
+        이메일은 <b>내 GitHub 계정에 등록된 주소</b>여야 커밋이 내 프로필에 연결됩니다.</div>
+    </div>
+  </div>
+
+  <!-- 5) 안전 설정 -->
+  <div class="card" style="margin-top:20px">
+    <h3>🛡️ 5. 안전 설정</h3>
+    <div class="sacts">
+      <button class="btn" onclick="ST.gitignore()">.gitignore 만들기</button>
+      <span class="help" style="margin:0">_bak_ 백업 파일, .env(토큰), __pycache__ 등이 저장소에 올라가지 않게 합니다. 만든 뒤 3단 보드에서 remote 로 드래그해 팀과 공유하세요. <b id="stIgn"></b></span>
+    </div>
+    <label class="swit"><input type="checkbox" id="stMate" onchange="ST.safety()">
+      원격이 <b>실제 GitHub</b> 일 때도 '👥 팀원 시뮬레이션' 허용 <span class="help" style="margin:0">(가짜 '팀원' 커밋이 GitHub 에 남으므로 기본은 막음 · 실제 프로젝트에서는 끄세요)</span></label>
+  </div>
+</div>
+
+<script>
+/*===================================================================
+  ⚙️ 설정
+===================================================================*/
+var ST = {
+    view: function(r){
+        var yes = function(b, t, f){ return '<span class="' + (b ? "ok" : "no") + '">' + (b ? t : f) + "</span>"; };
+        $("#stStat").html(
+              '<div><b>3단 준비</b>' + yes(r.ready, "✔ 준비됨", "✘ 준비 안 됨") + "</div>"
+            + '<div><b>local_repo</b>' + yes(r.local_is_repo, "✔ git 저장소", r.local_exists ? (r.local_empty ? "빈 폴더 → clone / init" : "✘ git 저장소 아님") : "폴더 없음 → clone / init") + "</div>"
+            + '<div><b>원격 (origin)</b>' + (r.remote_url ? '<span style="font-family:var(--mono);font-size:13px">' + APP.esc(r.remote_url) + "</span>" : yes(false, "", "연결 안 됨")) + "</div>"
+            + '<div><b>커밋 작성자</b>' + (r.user_name ? APP.esc(r.user_name) + ' <span style="font-size:12px;color:var(--gray)">' + APP.esc(r.user_email) + "</span>" : yes(false, "", "설정 안 됨")) + "</div>"
+        );
+        $("#stWs").val(r.ws_dir); $("#stLocal").val(r.local_dir);
+        if (r.remote_url && !$("#stUrl").val()) $("#stUrl").val(r.remote_url);
+        var i = r.identity || {}, src = function(t){ return t ? '<span class="tag">' + APP.esc(t) + "</span>" : ""; };
+        $("#idName").text(r.user_name || i.name || "설정 안 됨"); $("#idNameSrc").html(src(i.name_src || (r.user_name ? "기존 git config" : "")));
+        $("#idEmail").text(r.user_email || i.email || "설정 안 됨"); $("#idEmailSrc").html(src(i.email_src || (r.user_email ? "기존 git config" : "")));
+        $("#idLogin").text(i.login || (r.token_set ? "확인 실패" : "토큰 없음"));
+        $("#idWarn").html((i.warn || []).map(function(w){ return '<div class="warn">⚠ ' + APP.esc(w) + "</div>"; }).join(""));
+        $("#stMate").prop("checked", r.allow_mate_github);
+        $("#stTok").html(r.token_set ? '<span class="ok">GITHUB_TOKEN 설정됨</span>' : '<span class="no">GITHUB_TOKEN 없음 (GitHub push 불가)</span>');
+        $("#stIgn").text(r.gitignore ? "(.gitignore 있음)" : "");
+    },
+    load: function(){ var me = this; $.getJSON("/api/settings").done(function(r){ me.view(r); }); },
+    call: function(url, data, $b, after){
+        var me = this, txt = $b ? $b.html() : "";
+        if ($b) $b.prop("disabled", true).html('<span class="spinner dk"></span> 처리 중');
+        return APP.post(url, data)
+            .done(function(r){ APP.toast(r.msg, r.ok ? "ok" : "err"); if (r.ws_dir) me.view(r); if (r.ready) APP.state(false); if (after) after(r); })
+            .fail(function(x){ APP.err(x); })
+            .always(function(){ if ($b) $b.prop("disabled", false).html(txt); });
+    },
+    btn  : function(){ return $(event && event.target).closest("button"); },
+    paths: function(){ this.call("/api/settings/paths", { ws_dir:$.trim($("#stWs").val()), local_dir:$.trim($("#stLocal").val()) }, this.btn()); },
+    url  : function(){ var u = $.trim($("#stUrl").val()); if (u.indexOf("***") >= 0){ APP.toast("가려진(***) 주소입니다. 토큰 없는 원래 주소를 입력하세요.", "err"); return null; } return u; },
+    remote: function(){ var u = this.url(); if (u !== null) this.call("/api/settings/remote", { url:u }, this.btn(), this.perm); },
+    check: function(){ this.call("/api/settings/check", {}, this.btn(), this.perm); },
+    perm : function(r){
+        var p = r.perm;
+        if (!p || !p.github){ $("#stPerm").empty(); return; }
+        $("#stPerm").attr("class", "perm " + (p.push ? "ok" : "no")).text(p.msg);
+    },
+    clone: function(){
+        var u = this.url(); if (u === null) return;
+        if (!u){ APP.toast("2번에 원격 주소를 입력하세요.", "err"); return; }
+        if (!confirm("원격 저장소를 local_repo 로 내려받을까요?\n" + u)) return;
+        this.call("/api/settings/clone", { url:u }, this.btn());
+    },
+    init : function(){
+        var u = this.url(); if (u === null) return;
+        if (!confirm("local_repo 에 새 git 저장소를 만들까요?" + (u ? "\n원격 : " + u : "\n(원격 주소 없이 만들고 나중에 연결)"))) return;
+        this.call("/api/settings/init", { url:u }, this.btn());
+    },
+    identity: function(){ this.call("/api/settings/identity", {}, this.btn()); },
+    gitignore: function(){ this.call("/api/settings/gitignore", {}, this.btn()); },
+    safety: function(){ this.call("/api/settings/safety", { allow_mate_github:$("#stMate").prop("checked") }); }
+};
+ST.load();
+</script>

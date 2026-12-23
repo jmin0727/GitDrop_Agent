@@ -1,0 +1,139 @@
+<!--=================================================================
+  브랜치 / 머지 : 만들기 · 이동 · 삭제 · 합치기 + 흐름 그래프
+==================================================================-->
+<style>
+.brtwo{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.blist{display:flex;flex-direction:column;gap:8px}
+.bi{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px}
+.bi.cur{border-color:var(--green);background:#f6fdf9}
+.bi .nm{flex:1;font-weight:800;font-size:16px;font-family:var(--mono)}
+.bi .acts{display:flex;gap:6px}
+.binput{display:flex;gap:8px;margin-top:16px}
+.binput input{flex:1;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:15px;outline:none;font-family:var(--mono)}
+.binput input:focus{border-color:var(--green)}
+.mrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mrow select{height:42px;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:15px;background:#fff;font-family:var(--mono)}
+.mrow .ar{font-size:22px;color:var(--gray)}
+.concept{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.concept div{background:var(--bg);border-radius:12px;padding:14px;font-size:13px;line-height:1.6}
+.concept b{display:block;font-size:14px;margin-bottom:4px}
+.concept pre{margin:8px 0 0;font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.bgraph{font-family:var(--mono);font-size:13px;line-height:1.55;white-space:pre;overflow:auto;background:#0f1419;color:#e6e6e6;border-radius:12px;padding:16px;max-height:520px}
+.bgraph .h{color:#e3b341}
+.bgraph .r{color:#7ee787;font-weight:700}
+@media(max-width:1100px){.brtwo,.concept{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <div class="ptitle">
+    <div>
+      <h2>🌿 브랜치 · 머지</h2>
+      <p>main 을 건드리지 않고 새 기능을 따로 작업하려면 브랜치를 만드세요. 다 되면 main 으로 합치면(머지) 됩니다.</p>
+    </div>
+  </div>
+
+  <div class="brtwo">
+    <div class="card">
+      <h3>📋 브랜치 목록</h3>
+      <div class="blist" id="brList"></div>
+      <div class="binput">
+        <input type="text" id="brName" placeholder="새 브랜치 이름 (예: feature_login)">
+        <button class="btn g" onclick="BR.create()">＋ 만들고 이동</button>
+      </div>
+      <div class="help">브랜치를 이동하면 <b>local_repo 폴더의 파일이 그 브랜치 버전으로 바뀝니다</b> (workspace 는 그대로).
+        커밋 안 된 수정이 있으면 이동할 수 없어요.</div>
+    </div>
+
+    <div class="card">
+      <h3>🔀 브랜치 합치기 (merge)</h3>
+      <div class="mrow">
+        <select id="mSrc"></select><span class="ar">→</span><select id="mInto"></select>
+        <button class="btn b" onclick="BR.merge()">합치기</button>
+      </div>
+      <div class="help">왼쪽 브랜치의 변경 내용을 오른쪽 브랜치로 가져옵니다. 같은 줄을 양쪽에서 고쳤으면 충돌이 나고, 충돌 해결 화면으로 이동합니다.</div>
+      <div class="concept">
+        <div><b>⏩ Fast-forward</b>main 에 새 변경이 없으면 그냥 앞으로 당겨서 합침 (새 버전 안 생김)
+<pre>main ●─●
+         └─●─● feature
+  ⇒ main ●─●─●─●</pre></div>
+        <div><b>🔀 머지 커밋</b>양쪽 모두 변경이 있으면 합친 결과를 새 버전으로 저장
+<pre>main ●─●─●──◆
+       └─●─●┘ feature</pre></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h3>🌳 흐름 그래프 <span class="tag">git log --graph --all</span></h3>
+    <div class="bgraph" id="brGraph"></div>
+  </div>
+</div>
+
+<script>
+/*===================================================================
+  브랜치 / 머지
+===================================================================*/
+var BR = {
+    render: function(s){
+        if (!s || !s.ready || !$("#brList").length) return;
+        var cur = s.sync.branch;
+        $("#brList").html(s.branches.map(function(b){
+            var n = APP.esc(b.branch);
+            return '<div class="bi' + (b.current ? " cur" : "") + '"><span class="nm">' + (b.current ? "📍 " : "") + n + "</span>"
+                 + (b.current ? '<span class="tag g">현재 위치</span>' : "")
+                 + '<div class="acts">'
+                 + (b.current ? "" : '<button class="btn sm" data-sw="' + n + '">이동</button>'
+                                   + '<button class="btn sm b" data-mg="' + n + '">' + APP.esc(cur) + " 로 합치기</button>"
+                                   + '<button class="btn sm r" data-del="' + n + '">삭제</button>')
+                 + "</div></div>";
+        }).join(""));
+        var opts = s.branches.map(function(b){ return '<option value="' + APP.esc(b.branch) + '">' + APP.esc(b.branch) + "</option>"; }).join("");
+        var src = $("#mSrc").val(), into = $("#mInto").val();
+        $("#mSrc").html(opts); $("#mInto").html(opts);
+        $("#mInto").val(into || cur);
+        $("#mSrc").val(src || (s.branches.filter(function(b){ return !b.current; })[0] || {}).branch || cur);
+        $.getJSON("/api/log").done(function(r){ $("#brGraph").html(HIST_GRAPH(r.graph)); });
+    },
+    call: function(data){
+        return APP.post("/api/branch", data)
+           .done(function(r){ APP.toast(r.msg, r.ok ? "ok" : "err"); })
+           .fail(function(x){ APP.err(x); })
+           .always(function(){ APP.state(false); });
+    },
+    create: function(){
+        var n = $.trim($("#brName").val());
+        if (!n){ APP.toast("브랜치 이름을 입력하세요.", "err"); return; }
+        this.call({ action:"create", name:n }).done(function(r){ if (r.ok) $("#brName").val(""); });
+    },
+    merge: function(src, into){
+        src = src || $("#mSrc").val(); into = into || $("#mInto").val();
+        if (src === into){ APP.toast("서로 다른 브랜치를 고르세요.", "err"); return; }
+        if (!confirm(src + " 의 변경 내용을 " + into + " 로 합칠까요?")) return;
+        APP.post("/api/merge", { src:src, into:into })
+           .done(function(r){
+                if (r.ok){ APP.toast(r.msg, "ok"); return; }
+                if (r.conflicts){ APP.toast(r.msg, "err"); APP.go("conflict"); return; }
+                APP.toast(r.msg, "err");
+           })
+           .fail(function(x){ APP.err(x); })
+           .always(function(){ APP.state(false); });
+    }
+};
+function HIST_GRAPH(g){
+    return (g || "").split("\n").map(function(l){
+        return APP.esc(l).replace(/\b([0-9a-f]{7})\b/, '<span class="h">$1</span>').replace(/(\(.*?\))/, '<span class="r">$1</span>');
+    }).join("\n");
+}
+
+$(document).on("state.page", function(e, s){ BR.render(s); });
+$(document).on("click.page", "[data-sw]",  function(){ BR.call({ action:"switch", name:$(this).attr("data-sw") }); });
+$(document).on("click.page", "[data-mg]",  function(){ BR.merge($(this).attr("data-mg"), APP.st.sync.branch); });
+$(document).on("click.page", "[data-del]", function(){
+    var n = $(this).attr("data-del");
+    if (confirm("브랜치 " + n + " 을 삭제할까요?\n(아직 합치지 않은 브랜치는 안전을 위해 삭제되지 않습니다)")) BR.call({ action:"delete", name:n });
+});
+$(document).on("keydown.page", "#brName", function(e){ if (e.key === "Enter") BR.create(); });
+
+if (APP.st) BR.render(APP.st);
+APP.state(false);
+</script>

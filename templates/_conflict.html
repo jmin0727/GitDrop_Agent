@@ -1,0 +1,240 @@
+<!--=================================================================
+  충돌 해결 : ours(내 것) / theirs(가져온 것) 좌우 비교 → 선택 / 둘 다 / AI 합치기 / 직접 수정
+  실습 : 팀원 시뮬레이션 (팀원이 먼저 수정해서 push → 원격 충돌 만들기)
+==================================================================-->
+<style>
+.chero{border-radius:18px;padding:22px 26px;background:var(--red-l);border:1px solid #f6c7bf;display:flex;justify-content:space-between;align-items:center;gap:20px}
+.chero h3{margin:0;font-size:20px;color:#9b2a1c}
+.chero p{margin:6px 0 0;font-size:14px;color:#7a3a30;line-height:1.6}
+.chero.ok{background:var(--green-l);border-color:#b7ebd2}
+.chero.ok h3{color:var(--green-d)}
+.chero.ok p{color:#2f6b50}
+.cfile{margin-top:20px}
+.cfile .fh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cfile .fh h3{margin:0;font-size:19px;font-family:var(--mono);flex:1}
+.blk{margin-top:16px}
+.blk .bn{font-size:13px;font-weight:700;color:var(--gray);margin-bottom:6px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.side{border-radius:12px;overflow:hidden;border:2px solid}
+.side.o{border-color:#9cc0ff}
+.side.t{border-color:#f5b97a}
+.side .lb{padding:8px 12px;font-size:13px;font-weight:800}
+.side.o .lb{background:var(--blue-l);color:var(--blue)}
+.side.t .lb{background:var(--orange-l);color:var(--orange)}
+.side pre{margin:0;padding:12px;font-family:var(--mono);font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all;min-height:44px;background:#fff}
+.edit{margin-top:16px}
+.edit textarea{width:100%;min-height:220px;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:var(--mono);font-size:13px;line-height:1.6;outline:none;resize:vertical}
+.edit textarea:focus{border-color:var(--green)}
+.aibox{display:none;margin-top:14px;border:2px solid var(--purple);border-radius:12px;overflow:hidden}
+.aibox .lb{background:var(--purple-l);color:var(--purple);padding:8px 12px;font-weight:800;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.aibox pre{margin:0;padding:12px;font-family:var(--mono);font-size:13px;line-height:1.6;white-space:pre-wrap;background:#fff}
+.cfoot{position:sticky;bottom:0;margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:flex;align-items:center;gap:12px;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+.cfoot .st{flex:1;font-weight:700}
+.ptwo{display:grid;grid-template-columns:1fr 1.2fr;gap:20px;margin-top:20px;align-items:start}
+.steps{margin:0;padding-left:20px;line-height:2;font-size:14px}
+.prow{display:flex;gap:8px;margin-bottom:10px}
+.prow select{flex:1;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:14px;background:#fff;font-family:var(--mono)}
+#pText{width:100%;min-height:240px;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:var(--mono);font-size:13px;line-height:1.6;outline:none;resize:vertical}
+.after{display:none;margin-top:20px}
+@media(max-width:1100px){.vs,.ptwo{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <div class="ptitle">
+    <div>
+      <h2>⚔️ 충돌 해결</h2>
+      <p>같은 파일의 같은 줄을 양쪽에서 다르게 고치면 git 이 어느 쪽을 쓸지 몰라 멈춥니다. 여기서 골라 주세요.</p>
+    </div>
+  </div>
+
+  <div id="cfBody"><div class="empty"><span class="spinner dk"></span></div></div>
+
+  <!--------- 해결 후 : workspace 반영 / 원격에 올리기 --------->
+  <div class="card after" id="cfAfter">
+    <h3>✅ 병합 완료! 마무리 작업</h3>
+    <p style="margin:0;color:var(--ink2);line-height:1.7">workspace 의 파일은 아직 <b>충돌 전 예전 내용</b>입니다. 해결된 파일을 workspace 로 꺼내 두어야 다음 작업 때 해결 결과를 덮어쓰지 않아요.</p>
+    <div class="acts" style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn" id="aWs">⤺ 해결된 파일 workspace 로 꺼내기</button>
+      <button class="btn g" id="aPush">↑ 원격에 올리기 (push)</button>
+    </div>
+  </div>
+
+  <!--------- 실습 : 팀원 시뮬레이션 --------->
+  <div class="ptwo" id="cfPractice" style="display:none">
+    <div class="card">
+      <h3>🧪 충돌 연습하기 (팀원 시뮬레이션)</h3>
+      <ol class="steps">
+        <li>오른쪽에서 파일을 고르고 <b>팀원이 바꿀 내용</b>을 수정</li>
+        <li>[팀원이 먼저 올리기] → 팀원이 원격에 먼저 push</li>
+        <li>3단 보드에서 <b>같은 파일의 같은 줄</b>을 내가 다르게 고친 뒤 local → remote 로 올리기</li>
+        <li>"올리기 거절" → [먼저 가져오기(pull)] → <b>충돌 발생</b></li>
+        <li>이 화면에서 해결하거나, 🤖 에이전트에게 맡겨 보세요</li>
+      </ol>
+      <div class="help">팀원 저장소는 <span class="cmd">git_agent_dir/teammate_repo</span> 에 자동으로 만들어집니다.</div>
+    </div>
+    <div class="card">
+      <h3>👥 팀원이 고칠 내용</h3>
+      <div class="prow"><select id="pFile"></select><button class="btn sm" onclick="CF.loadRemote()">원격 내용 불러오기</button></div>
+      <textarea id="pText" spellcheck="false" placeholder="원격 저장소에 파일이 없으면 먼저 3단 보드에서 올려 주세요."></textarea>
+      <div class="acts" style="display:flex;justify-content:flex-end;margin-top:10px">
+        <button class="btn r" id="pGo" onclick="CF.teammate()">👥 팀원이 먼저 올리기 (push)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*===================================================================
+  충돌 해결
+===================================================================*/
+var CF = {
+    data    : null,
+    ai      : {},        // file → AI 제안 내용
+    resolved: [],        // 이번에 해결한 파일 (workspace 반영용)
+
+    label: function(lb, side, branch){
+        if (side === "o") return "🙋 내 것 (ours) · 현재 브랜치 " + branch;
+        if (/^[0-9a-f]{40}$/.test(lb)) return "📥 가져온 것 (theirs) · 원격/상대 버전 " + lb.slice(0,7);
+        return "📥 가져온 것 (theirs) · " + lb;
+    },
+
+    load: function(){
+        var me = this;
+        $.getJSON("/api/conflict").done(function(d){ me.data = d; me.render(); }).fail(function(x){ APP.err(x); });
+    },
+
+    render: function(){
+        var me = this, d = me.data;
+        if (!d) return;
+        $("#cfPractice").toggle(!d.merging);
+        if (!d.merging){
+            $("#cfBody").html('<div class="chero ok"><div><h3>✅ 지금은 충돌이 없어요</h3>'
+                + '<p>pull 이나 merge 중에 충돌이 나면 이 화면에 자동으로 나타납니다. 아래에서 충돌을 직접 만들어 연습해 볼 수 있어요.</p></div></div>');
+            me.fillPractice();
+            return;
+        }
+        $("#cfAfter").hide();
+        var h = '<div class="chero"><div><h3>⚠️ 충돌 파일 ' + d.files.length + '개</h3>'
+              + '<p><b>파란색 = 내 것(ours)</b> : 지금 브랜치(' + APP.esc(d.branch) + ')의 내용 · <b>주황색 = 가져온 것(theirs)</b> : 합치려고 가져온 쪽 내용<br>'
+              + '파일마다 하나를 고르거나, 둘 다 남기거나, AI 에게 합쳐 달라고 하세요. 모두 해결되면 [병합 마무리]를 누릅니다.</p></div></div>';
+
+        d.files.forEach(function(f){
+            var fn = APP.esc(f.file);
+            h += '<div class="card cfile" data-file="' + fn + '"><div class="fh"><h3>📄 ' + fn + "</h3>"
+               + '<button class="btn sm" style="border-color:#9cc0ff;color:var(--blue)" data-how="ours">🙋 내 것으로</button>'
+               + '<button class="btn sm" style="border-color:#f5b97a;color:var(--orange)" data-how="theirs">📥 가져온 것으로</button>'
+               + '<button class="btn sm" data-how="both">둘 다 남기기</button>'
+               + '<button class="btn sm p" data-ai="1">✨ AI 합치기 제안</button></div>';
+            if (!f.blocks.length){
+                h += '<div class="help">충돌 표시(<<<<<<<)가 없는 충돌입니다 (한쪽은 수정, 한쪽은 삭제). 아래 내용을 확인하고 [이대로 적용]을 누르세요.</div>';
+            }
+            f.blocks.forEach(function(b, i){
+                h += '<div class="blk"><div class="bn">충돌 ' + (i + 1) + " / " + f.blocks.length + '</div><div class="vs">'
+                   + '<div class="side o"><div class="lb">' + APP.esc(me.label(b.ours_label, "o", d.branch)) + "</div><pre>" + APP.esc(b.ours) + "</pre></div>"
+                   + '<div class="side t"><div class="lb">' + APP.esc(me.label(b.theirs_label, "t")) + "</div><pre>" + APP.esc(b.theirs) + "</pre></div>"
+                   + "</div></div>";
+            });
+            h += '<div class="aibox"><div class="lb">✨ AI 가 합친 결과 (미리보기)<button class="btn sm p" data-aiapply="1">이 내용으로 적용</button></div><pre></pre></div>'
+               + '<div class="edit"><div class="bn" style="font-size:13px;font-weight:700;color:var(--gray);margin-bottom:6px">✏️ 직접 고치기 : <span class="cmd">&lt;&lt;&lt;&lt;&lt;&lt;&lt; ======= &gt;&gt;&gt;&gt;&gt;&gt;&gt;</span> 표시를 지우고 원하는 내용만 남기세요</div>'
+               + "<textarea spellcheck=\"false\">" + APP.esc(f.text) + "</textarea>"
+               + '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn sm g" data-manual="1">이대로 적용</button></div></div></div>';
+        });
+        h += '<div class="cfoot"><span class="st" id="cfSt"></span>'
+           + '<button class="btn r" onclick="CF.abort()">병합 취소 (이전으로)</button>'
+           + '<button class="btn g" id="cfFin" onclick="CF.finish()">✅ 병합 마무리</button></div>';
+        $("#cfBody").html(h);
+        var left = d.files.length;
+        $("#cfSt").text(left ? "남은 충돌 파일 " + left + "개" : "모든 충돌 해결 완료 → 병합 마무리를 누르세요");
+        $("#cfFin").prop("disabled", left > 0);
+    },
+
+    resolve: function(file, data){
+        var me = this;
+        APP.post("/api/conflict/resolve", $.extend({ file:file }, data))
+           .done(function(r){
+                APP.toast(r.msg, r.ok ? "ok" : "err");
+                if (r.ok && me.resolved.indexOf(file) < 0) me.resolved.push(file);
+           })
+           .fail(function(x){ APP.err(x); })
+           .always(function(){ me.load(); APP.state(false); });
+    },
+    aiSuggest: function($card){
+        var me = this, file = $card.attr("data-file"), $b = $card.find("[data-ai]");
+        $b.prop("disabled", true).html('<span class="spinner"></span> AI 가 합치는 중');
+        APP.post("/api/conflict/ai", { file:file })
+           .done(function(r){
+                me.ai[file] = r.text;
+                $card.find(".aibox").show().find("pre").text(r.text);
+           })
+           .fail(function(x){ APP.err(x); })
+           .always(function(){ $b.prop("disabled", false).html("✨ AI 합치기 제안"); });
+    },
+    finish: function(){
+        var me = this;
+        APP.post("/api/conflict/finish").done(function(r){
+            APP.toast(r.msg, r.ok ? "ok" : "err");
+            if (r.ok){ me.load(); $("#cfAfter").show(); }
+        }).fail(function(x){ APP.err(x); }).always(function(){ APP.state(false); });
+    },
+    abort: function(){
+        var me = this;
+        if (!confirm("병합을 취소하고 병합 전 상태로 되돌릴까요?\n(지금까지 고른 해결 내용도 취소됩니다)")) return;
+        APP.post("/api/conflict/abort").done(function(r){ APP.toast(r.msg, r.ok ? "ok" : "err"); me.resolved = []; me.load(); })
+           .fail(function(x){ APP.err(x); }).always(function(){ APP.state(false); });
+    },
+
+    //------------------ 실습 : 팀원 시뮬레이션 ------------------
+    fillPractice: function(){
+        var s = APP.st;
+        if (!s || !s.ready) return;
+        var files = s.files.filter(function(r){ return r.remote; }).map(function(r){ return r.file; });
+        var cur = $("#pFile").val();
+        $("#pFile").html(files.map(function(f){ return '<option value="' + APP.esc(f) + '">' + APP.esc(f) + "</option>"; }).join(""));
+        if (cur && files.indexOf(cur) >= 0) $("#pFile").val(cur);
+        $("#pGo").prop("disabled", !files.length);
+        if (!files.length) $("#pText").val("").attr("placeholder", "원격 저장소에 파일이 없습니다. 먼저 3단 보드에서 파일을 remote 로 올려 주세요.");
+        else if (!$("#pText").val()) this.loadRemote();
+    },
+    loadRemote: function(){
+        var f = $("#pFile").val();
+        if (!f) return;
+        $.getJSON("/api/file", { tier:"remote", file:f }).done(function(r){ $("#pText").val(r.text); }).fail(function(x){ APP.err(x); });
+    },
+    teammate: function(){
+        var f = $("#pFile").val(), $b = $("#pGo");
+        if (!f) return;
+        $b.prop("disabled", true).html('<span class="spinner dk"></span> 팀원이 올리는 중');
+        APP.post("/api/practice/teammate", { file:f, text:$("#pText").val() })
+           .done(function(r){ APP.toast(r.msg, r.ok ? "ok" : "err"); })
+           .fail(function(x){ APP.err(x); })
+           .always(function(){ $b.prop("disabled", false).html("👥 팀원이 먼저 올리기 (push)"); APP.state(true); });
+    }
+};
+
+$(document).on("click.page", ".cfile [data-how]", function(){
+    var file = $(this).closest(".cfile").attr("data-file");
+    CF.resolve(file, { how:$(this).attr("data-how") });
+});
+$(document).on("click.page", ".cfile [data-ai]", function(){ CF.aiSuggest($(this).closest(".cfile")); });
+$(document).on("click.page", ".cfile [data-aiapply]", function(){
+    var file = $(this).closest(".cfile").attr("data-file");
+    CF.resolve(file, { content:CF.ai[file] });
+});
+$(document).on("click.page", ".cfile [data-manual]", function(){
+    var $c = $(this).closest(".cfile");
+    CF.resolve($c.attr("data-file"), { content:$c.find("textarea").val() });
+});
+$(document).on("click.page", "#aWs", function(){
+    if (!CF.resolved.length){ APP.toast("꺼낼 파일이 없습니다.", "err"); return; }
+    APP.runDrag("local", "workspace", CF.resolved.slice(), null);
+});
+$(document).on("click.page", "#aPush", function(){ APP.runDrag("local", "remote", [], null); });
+$(document).on("change.page", "#pFile", function(){ CF.loadRemote(); });
+$(document).on("state.page", function(e, s){
+    //------ 다른 곳(보드/에이전트)에서 병합 상태가 바뀌었으면 다시 불러오기
+    if (CF.data && (CF.data.merging !== s.merging || CF.data.files.length !== s.conflicts.length)) CF.load();
+    else if (CF.data && !CF.data.merging) CF.fillPractice();
+});
+
+CF.load();
+</script>
