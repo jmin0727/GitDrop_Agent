@@ -1,0 +1,946 @@
+<!--=================================================================
+  3단 보드 : 파일을 끌어다 놓으면 git 명령이 실행됨
+    workspace → local  : add + commit      local → remote : push
+    local → workspace  : 파일 꺼내오기       remote → local : pull
+==================================================================-->
+<style>
+.bhero{margin-top:30px;border-radius:20px;background:linear-gradient(120deg,#0f3d2e,#0a7a4a 60%,#00c471);color:#fff;padding:26px 34px;display:flex;justify-content:space-between;align-items:center;gap:24px}
+.bhero h2{margin:0;font-size:26px;letter-spacing:-.5px}
+.bhero p{margin:8px 0 0;font-size:15px;opacity:.92;line-height:1.6}
+.bhero .legend{display:grid;grid-template-columns:auto auto;gap:6px 18px;font-size:14px;background:rgba(255,255,255,.12);padding:14px 18px;border-radius:14px;white-space:nowrap}
+.bhero .legend b{font-family:var(--mono);font-size:13px;background:rgba(0,0,0,.2);padding:1px 6px;border-radius:5px}
+
+.board{display:grid;grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr) 92px minmax(0,1fr);gap:0;margin-top:24px;align-items:stretch}
+.tier{position:relative;min-width:0;background:#fff;border:2px solid var(--line);border-radius:18px;display:flex;flex-direction:column;min-height:560px;transition:.15s}
+.tier .th{padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.tier .th .t1{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:800}
+.tier .th .t1 .n{margin-left:auto;font-size:13px;color:var(--gray);font-weight:600}
+.tier .th .t2{margin-top:4px;font-size:13px;color:var(--gray)}
+.tier .th .t3{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;min-height:22px}
+.tier[data-tier=workspace] .th{background:linear-gradient(180deg,#f6fdf9,#fff);border-radius:16px 16px 0 0}
+.tier[data-tier=local] .th{background:linear-gradient(180deg,#f3f7ff,#fff);border-radius:16px 16px 0 0}
+.tier[data-tier=remote] .th{background:linear-gradient(180deg,#f7f2fc,#fff);border-radius:16px 16px 0 0}
+.tier .tbar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+/*------------------ 파일 목록 (주피터 파일 목록처럼 촘촘하게 : 한 줄 26px) ------------------*/
+.flist{flex:1;padding:0 4px 6px;overflow:auto;max-height:600px}
+.fhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;height:26px;padding:0 12px 0 73px;margin:0 -4px 2px;background:#fff;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;color:var(--gray)}
+.fhead .c1{flex:1}
+.fhead .c3{flex:none;width:62px;text-align:right}
+.fi{display:flex;align-items:center;gap:6px;height:26px;padding:0 8px;border-radius:6px;cursor:grab;user-select:none;border:1px solid transparent}
+.fi:hover{background:var(--bg)}
+.fi.sel{background:var(--green-l);border-color:#b7ebd2}
+.fi.dragging{opacity:.45}
+.fi input{width:13px;height:13px;margin:0;accent-color:var(--green);cursor:pointer;flex:none}
+.fi .ic{flex:none;width:20px;height:14px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:900;letter-spacing:-.3px;color:#fff;background:#8a8f98}
+.fi .nm{flex:1;min-width:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi .nm:hover{text-decoration:underline;cursor:pointer}
+.fi .tg{display:flex;gap:3px;flex:none}
+.flist .tag{height:17px;padding:0 5px;font-size:10.5px;border-radius:4px}
+.vr{flex:none;width:62px;text-align:right;font-size:11px;color:var(--gray);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vr.now{color:var(--green-d);font-weight:700}
+.qsel{height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px;font-weight:700;color:var(--ink2);padding:0 4px;cursor:pointer;max-width:150px}
+.qsel:hover{border-color:var(--green)}
+.btn.sm.only.on{background:var(--green-l);border-color:var(--green);color:var(--green-d)}
+.tier .mask{display:none;position:absolute;inset:0;border-radius:16px;background:rgba(0,196,113,.1);border:3px dashed var(--green);align-items:center;justify-content:center;text-align:center;z-index:5;pointer-events:none}
+.tier .mask div{background:#fff;padding:14px 20px;border-radius:12px;box-shadow:var(--shadow);font-weight:800;font-size:16px;color:var(--green-d)}
+.tier .mask div small{display:block;margin-top:4px;font-size:13px;color:var(--gray);font-weight:600}
+.tier.over .mask{display:flex}
+.tier.no{opacity:.45}
+.tier .foot{padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--gray)}
+
+.arrows{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px}
+.arrows button{width:76px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;font-size:12px;font-weight:700;color:var(--ink2);line-height:1.35}
+.arrows button b{display:block;font-size:20px;line-height:1}
+.arrows button:hover{border-color:var(--green);color:var(--green-d);background:#f6fdf9}
+.arrows button.pl:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-l)}
+
+.btwo{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;margin-top:22px}
+.glog{font-family:var(--mono);font-size:13px}
+.glog div{display:flex;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.glog div:last-child{border-bottom:0}
+.glog .tm{color:var(--gray);flex:none}
+.glog .rp{color:var(--purple);flex:none}
+.glog .c{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.glog .x{color:var(--red)}
+.guide ol{margin:0;padding-left:20px;line-height:2;font-size:14px}
+.guide b{color:var(--green-d)}
+/*------------------ 탐색기 트리 ------------------*/
+.fo{display:flex;align-items:center;gap:6px;height:26px;padding:0 8px;border-radius:6px;cursor:pointer;user-select:none;border:1px solid transparent}
+.fo:hover{background:var(--bg)}
+.fo.sel{background:var(--green-l);border-color:#b7ebd2}
+.fo.dragging{opacity:.45}
+.fo.dropin{background:var(--green-l);border:2px dashed var(--green)}
+.fo input{width:13px;height:13px;margin:0;accent-color:var(--green);cursor:pointer;flex:none}
+.fo .cr{flex:none;width:12px;text-align:center;color:var(--gray);font-size:9px;transition:transform .12s}
+.fo.open .cr{transform:rotate(90deg)}
+.fo .fd{flex:none;width:20px;text-align:center;font-size:15px;line-height:1}
+.fo .nm{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fo .cnt{flex:none;font-size:11px;color:var(--gray)}
+.fo .add{display:none;flex:none;height:20px;padding:0 6px;font-size:11px}
+.fo:hover .add{display:inline-flex}
+.fi .sp{flex:none;width:12px}
+.tree-tools{margin-left:auto;display:flex;gap:4px}
+/*------ 브랜치 선택 (local / remote 머리줄) ------*/
+.tier .th .t2.brrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.brsel{height:28px;border:1px solid var(--line);border-radius:8px;padding:0 6px;font-size:13px;font-weight:700;font-family:var(--mono);color:var(--ink,#222);background:#fff;max-width:230px;cursor:pointer}
+.brsel:hover{border-color:var(--green)}
+.brsel.act{font-family:inherit;font-weight:600;color:var(--green-d);max-width:150px;height:32px}
+.tier .th .t2.brrow .brsel{flex:1;min-width:0}
+.brro{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.brro b{font-family:var(--mono);color:var(--purple)}
+.brro .tag{font-size:11px;padding:1px 6px}
+.bbq{display:none;margin-top:18px;padding:10px 14px;border-radius:10px;background:var(--orange-l);color:#7a4a00;font-size:14px;align-items:center;gap:8px;flex-wrap:wrap}
+.bbq.show{display:flex}
+.mg-list label{display:flex;gap:8px;align-items:center;flex:1;cursor:pointer;margin:0}
+.mg-list .ord{display:inline-block;min-width:18px;font-weight:800;color:var(--blue)}
+.mg-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.mg-chips span{padding:6px 12px;border-radius:999px;background:#f1f3f5;font-size:14px}
+.mg-chips span.bad{background:var(--red-l);color:var(--red);font-weight:700}
+.mg-chips span.good{background:var(--green-l);color:var(--green-d);font-weight:700}
+.mg-sec{margin-top:16px}
+.mg-sec h4{margin:0 0 6px;font-size:14px;color:var(--gray)}
+.mg-list{border:1px solid var(--line);border-radius:10px;max-height:190px;overflow:auto;font-size:13px}
+.mg-list div{padding:5px 10px;border-bottom:1px solid #f1f3f5;display:flex;gap:8px;align-items:center}
+.mg-list div:last-child{border-bottom:0}
+.mg-list code{font-family:var(--mono);color:var(--blue)}
+.mg-list .cf{color:var(--red);font-weight:700}
+.mg-msg{margin-top:16px;padding:12px 14px;border-radius:10px;background:#f1f3f5;white-space:pre-wrap;font-size:14px}
+.mg-msg.ok{background:var(--green-l);color:var(--green-d)}
+.mg-msg.err{background:var(--red-l);color:var(--red)}
+@media(max-width:1300px){.board{grid-template-columns:1fr}.arrows{flex-direction:row;padding:12px 0}.btwo{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <div class="bhero">
+    <div>
+      <h2>🗂️ 파일을 끌어다 놓으면 Git 이 됩니다</h2>
+      <p>왼쪽 <b>작업 폴더</b>에서 고친 파일을 가운데 <b>로컬 저장소</b>로 끌어오면 버전이 저장되고,<br>
+         오른쪽 <b>원격 저장소</b>로 끌어가면 팀과 공유됩니다. 여러 개는 체크한 뒤 한 번에 끌어 보세요.</p>
+    </div>
+    <div class="legend">
+      <span>workspace → local</span><span><b>add + commit</b> 버전 저장</span>
+      <span>local → remote</span><span><b>push</b> 원격에 올리기</span>
+      <span>remote → local</span><span><b>pull</b> 최신 내용 받기</span>
+      <span>local → workspace</span><span><b>복사</b> 파일 꺼내오기</span>
+    </div>
+  </div>
+
+
+  <!--------- 차례로 합치기 대기열 (충돌로 멈췄을 때만 보임) --------->
+  <div class="bbq" id="bbQueue"></div>
+
+  <div class="board">
+    <!--------- 1단 : workspace --------->
+    <div class="tier" data-tier="workspace">
+      <div class="th">
+        <div class="t1">📁 workspace <span class="n" id="n_workspace"></span></div>
+        <div class="t2">1단 · 일반 작업 폴더 (git 아님) · PC 파일/폴더를 여기로 드롭하면 업로드</div>
+        <div class="t3" id="s_workspace"></div>
+      </div>
+      <div class="tbar">
+        <button class="btn sm" onclick="APP.newFile()">＋ 새 파일</button>
+        <button class="btn sm" onclick="BOARD.newFolder('')">📁 새 폴더</button>
+        <label class="btn sm">⬆ 업로드<input type="file" multiple hidden id="bUpload"></label>
+        <select class="qsel" data-tier="workspace" title="조건에 맞는 파일만 골라서 체크">
+          <option value="">☑ 선택 ▾</option><option value="all">전체</option><option value="chg">저장 안 한 변경 전체 (새 파일 + 수정됨)</option>
+          <option value="new">새 파일만</option><option value="mod">수정됨만</option><option value="none">선택 해제</option>
+        </select>
+        <button class="btn sm only" data-tier="workspace" title="local 로 저장할 파일(새 파일·수정됨)만 보기">변경만</button>
+        <span class="tree-tools"><button class="btn sm" title="모두 펼치기" onclick="BOARD.expand('workspace', true)">⊞</button><button class="btn sm" title="모두 접기" onclick="BOARD.expand('workspace', false)">⊟</button></span>
+      </div>
+      <div class="flist" id="list_workspace"></div>
+      <div class="mask"><div></div></div>
+    </div>
+
+    <div class="arrows">
+      <button onclick="BOARD.arrow('workspace','local')"><b>→</b>commit<br>버전 저장</button>
+      <button class="pl" onclick="BOARD.arrow('local','workspace')"><b>←</b>꺼내오기</button>
+    </div>
+
+    <!--------- 2단 : local --------->
+    <div class="tier" data-tier="local">
+      <div class="th">
+        <div class="t1">🗃️ local_repo <span class="n" id="n_local"></span></div>
+        <div class="t2 brrow">2단 · 내 PC 의 Git 저장소 · 브랜치
+          <select class="brsel" id="brLocal" title="브랜치 이동 / 팀원 브랜치 가져오기"><option>-</option></select></div>
+        <div class="t3" id="s_local"></div>
+      </div>
+      <div class="tbar">
+        <select class="qsel" data-tier="local" title="조건에 맞는 파일만 골라서 체크">
+          <option value="">☑ 선택 ▾</option><option value="all">전체</option><option value="push">push 전 전체 (원격에 없음 + 올릴 변경)</option>
+          <option value="nore">원격에 없음만</option><option value="up">올릴 변경만 (원격과 다름)</option><option value="unc">커밋 안 됨만</option><option value="none">선택 해제</option>
+        </select>
+        <button class="btn sm only" data-tier="local" title="remote 로 올릴 파일·커밋 안 된 파일만 보기">변경만</button>
+        <a class="btn sm" href="?page=history" data-page="history">🕘 이력</a>
+        <select class="brsel act" id="brAct" title="합치기 · PR · 새 브랜치 · 정리"><option value="">🌿 브랜치 작업 ▾</option></select>
+        <span class="tree-tools"><button class="btn sm" title="모두 펼치기" onclick="BOARD.expand('local', true)">⊞</button><button class="btn sm" title="모두 접기" onclick="BOARD.expand('local', false)">⊟</button></span>
+      </div>
+      <div class="flist" id="list_local"></div>
+      <div class="foot" id="f_local"></div>
+      <div class="mask"><div></div></div>
+    </div>
+
+    <div class="arrows">
+      <button onclick="BOARD.arrow('local','remote')"><b>→</b>push<br>올리기</button>
+      <button class="pl" onclick="BOARD.arrow('remote','local')"><b>←</b>pull<br>가져오기</button>
+    </div>
+
+    <!--------- 3단 : remote --------->
+    <div class="tier" data-tier="remote">
+      <div class="th">
+        <div class="t1">☁️ remote_repo <span class="n" id="n_remote"></span></div>
+        <div class="t2 brrow">3단 · 원격 저장소 (팀과 공유) ·
+          <span class="brro" id="brRemote" title="local 의 현재 브랜치와 짝인 원격 브랜치 (push · pull 대상)">origin/-</span></div>
+        <div class="t3" id="s_remote"></div>
+      </div>
+      <div class="tbar">
+        <select class="qsel" data-tier="remote" title="조건에 맞는 파일만 골라서 체크">
+          <option value="">☑ 선택 ▾</option><option value="all">전체</option><option value="pull">pull 필요 전체 (원격에만 + 받을 변경)</option>
+          <option value="only">원격에만 있음</option><option value="down">받을 변경만 (팀원이 수정)</option><option value="none">선택 해제</option>
+        </select>
+        <button class="btn sm only" data-tier="remote" title="local 로 받아올 파일만 보기">변경만</button>
+        <span class="tag" id="r_url" style="flex:1;min-width:0;display:block;line-height:30px;height:30px;overflow:hidden;text-overflow:ellipsis" title=""></span>
+        <span class="tree-tools"><button class="btn sm" title="모두 펼치기" onclick="BOARD.expand('remote', true)">⊞</button><button class="btn sm" title="모두 접기" onclick="BOARD.expand('remote', false)">⊟</button></span>
+      </div>
+      <div class="flist" id="list_remote"></div>
+      <div class="mask"><div></div></div>
+    </div>
+  </div>
+
+  <div class="btwo">
+    <div class="card">
+      <h3>⌨️ 방금 실행된 git 명령 <a class="btn sm" style="margin-left:auto" href="?page=agent" data-page="agent">전체 로그</a></h3>
+      <div class="glog" id="bLog"><div class="tm">아직 실행한 명령이 없습니다.</div></div>
+    </div>
+    <div class="card guide">
+      <h3>🧭 처음이라면 이렇게 해 보세요</h3>
+      <ol>
+        <li><b>＋ 새 파일 / 📁 새 폴더</b>로 만들거나, PC 파일·폴더를 workspace 에 드롭 (폴더 위에 놓으면 그 폴더 안으로)</li>
+        <li>파일을 <b>local_repo</b> 로 끌어다 놓기 → 메시지 적고 저장 (commit)</li>
+        <li>local_repo 파일을 <b>remote_repo</b> 로 끌어다 놓기 → 원격에 올리기 (push)</li>
+        <li>파일 이름을 클릭해서 고친 뒤 다시 1~3 반복 → <b>버전 이력</b>에서 비교</li>
+        <li><b>충돌 해결</b> 메뉴의 "팀원 시뮬레이션"으로 충돌도 연습해 보세요</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<!--------- 머지 미리보기 / 차례로 합치기 / PR 결과 --------->
+<div class="dim" id="mgModal">
+  <div class="modal" style="max-width:780px">
+    <div class="mb">
+      <div class="mhead">
+        <div>
+          <h3 id="mgTitle">합치기 미리보기</h3>
+          <div class="sub" id="mgSub"></div>
+        </div>
+        <button class="btn sm" onclick="APP.closeModal('#mgModal')">닫기</button>
+      </div>
+      <div id="mgBody"></div>
+      <div class="acts" id="mgActs"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*===================================================================
+  3단 보드 (윈도우 탐색기 형태 트리)
+===================================================================*/
+var BOARD = {
+    sel     : { workspace:{}, local:{}, remote:{} },   // 선택한 파일 (경로 → 1)
+    open    : { workspace:{}, local:{}, remote:{} },   // 폴더 펼침 상태 (경로 → true/false, 없으면 펼침)
+    dragging: null,                                    // 끌고 있는 {src, files}
+
+    //------------------ 확장자별 아이콘 색 ------------------
+    ICON: { py:"#3572A5", js:"#e3b400", html:"#e34c26", css:"#563d7c", md:"#083fa1", json:"#5b6b7a", txt:"#8a8f98", ipynb:"#f37626", csv:"#1f9d55", jpg:"#8a8f98", png:"#8a8f98" },
+    icon: function(f){
+        var name = f.split("/").pop();
+        var ext  = name.indexOf(".") < 0 ? "" : name.split(".").pop().toLowerCase();
+        return '<span class="ic" style="background:' + (this.ICON[ext] || "#8a8f98") + '">' + APP.esc((ext || "F").slice(0,4).toUpperCase()) + "</span>";
+    },
+
+    //------------------ 파일 상태 태그 ------------------
+    noRemote: function(){ return !!(APP.st && APP.st.sync && APP.st.sync.ahead == null); },   // 지금 브랜치가 원격에 아직 없음
+    tags: function(tier, r){
+        var t = [];
+        if (tier === "workspace"){
+            if (!r.local)        t.push('<span class="tag new">새 파일</span>');
+            else if (r.ws_diff)  t.push('<span class="tag mod">수정됨</span>');
+            else                 t.push('<span class="tag g">저장됨</span>');
+        } else if (tier === "local"){
+            if (r.ign) return '<span class="tag" title=".gitignore 에 등록되어 버전에 저장·업로드되지 않는 파일">.gitignore 제외</span>';
+            if      (r.status === "conflict") t.push('<span class="tag cf">충돌</span>');
+            else if (r.status)                t.push('<span class="tag mod">커밋 안 됨</span>');
+            if (!r.remote && r.status !== "conflict" && !this.noRemote()) t.push('<span class="tag new">원격에 없음</span>');
+            else if (r.up)                    t.push('<span class="tag new" title="원격과 내용이 다름 : 아직 올리지(push) 않은 커밋에서 수정">push 전</span>');
+        } else {
+            if (!r.local)  t.push('<span class="tag p">원격에만</span>');
+            else if (r.down) t.push('<span class="tag p" title="팀원이 올린 커밋에서 수정됨 : 가져오기(pull) 필요">받을 변경</span>');
+        }
+        return t.join("");
+    },
+    changed: function(tier, r){       // 폴더 요약 / '변경만' 보기 : 이 파일에 할 일이 남았는가
+        if (tier === "workspace") return !r.local || r.ws_diff;
+        if (tier === "local")     return !r.ign && (!!r.status || (!r.remote && !this.noRemote()) || r.up);
+        return !r.local || r.down;
+    },
+
+    //------------------ 빠른 선택 조건 (드롭다운 값 → 파일 고르는 함수) ------------------
+    PICK: {
+        workspace: { all :["전체", function(r){ return true; }]
+                   , chg :["저장 안 한 변경", function(r){ return !r.local || r.ws_diff; }]
+                   , new :["새 파일", function(r){ return !r.local; }]
+                   , mod :["수정됨", function(r){ return r.local && r.ws_diff; }] },
+        local    : { all :["전체", function(r){ return true; }]
+                   , push:["push 전 (원격에 없음 + 올릴 변경)", function(r){ return !r.ign && ((!r.remote && !BOARD.noRemote()) || r.up); }]
+                   , nore:["원격에 없음", function(r){ return !r.ign && !r.remote && !BOARD.noRemote(); }]
+                   , up  :["올릴 변경", function(r){ return r.remote && r.up; }]
+                   , unc :["커밋 안 됨", function(r){ return !!r.status; }] },
+        remote   : { all :["전체", function(r){ return true; }]
+                   , pull:["pull 필요 (원격에만 + 받을 변경)", function(r){ return !r.local || r.down; }]
+                   , only:["원격에만", function(r){ return !r.local; }]
+                   , down:["받을 변경", function(r){ return r.local && r.down; }] }
+    },
+    only: { workspace:false, local:false, remote:false },          // '변경만' 보기
+    selBy: function(tier, kind){
+        var me = this, rows = APP.st.files.filter(function(r){ return r[tier]; });
+        if (kind === "none"){ me.sel[tier] = {}; me.rerender(); return; }
+        var p = me.PICK[tier][kind]; if (!p) return;
+        var files = rows.filter(p[1]).map(function(r){ return r.file; });
+        me.sel[tier] = {};
+        files.forEach(function(f){
+            me.sel[tier][f] = 1;
+            var parts = f.split("/"); parts.pop();                  // 고른 파일이 보이도록 상위 폴더 펼치기
+            parts.forEach(function(x, i){ me.open[tier][parts.slice(0, i + 1).join("/")] = true; });
+        });
+        me.rerender();
+        if (!files.length){ APP.toast("'" + p[0] + "' 에 해당하는 파일이 없습니다.", "err"); return; }
+        var msg = p[0] + " : " + files.length + "개 선택";
+        if (tier === "local" && (kind === "push" || kind === "nore" || kind === "up"))
+            msg += " (push 는 파일이 아니라 커밋 단위라, 올릴 때는 ↑ 커밋 전체가 함께 올라갑니다)";
+        APP.toast(msg, "ok");
+        var $f = $("#list_" + tier + " .fi.sel").first();
+        if ($f.length) $f[0].scrollIntoView({ block:"nearest" });
+    },
+
+    //------------------ 마지막 버전 (파일 / 폴더) ------------------
+    //   local·remote : 이 파일을 마지막으로 바꾼 커밋 (GitHub 파일 목록과 같음)
+    //   workspace    : 파일 수정 시각 (git 아님)
+    ver: function(tier, r){
+        if (tier === "workspace") return r.mt ? { t:r.mt } : null;
+        return tier === "local" ? r.lv : r.rv;
+    },
+    rel: function(t){
+        var s = Date.now() / 1000 - t, d = new Date(t * 1000), z = function(n){ return (n < 10 ? "0" : "") + n; };
+        if (s < 60)     return "방금";
+        if (s < 3600)   return Math.floor(s / 60) + "분 전";
+        if (s < 86400)  return Math.floor(s / 3600) + "시간 전";
+        if (s < 604800) return Math.floor(s / 86400) + "일 전";
+        return (d.getFullYear() === new Date().getFullYear() ? "" : String(d.getFullYear()).slice(2) + "-") + z(d.getMonth() + 1) + "-" + z(d.getDate());
+    },
+    full: function(t){
+        var d = new Date(t * 1000), z = function(n){ return (n < 10 ? "0" : "") + n; };
+        return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + ":" + z(d.getMinutes());
+    },
+    verHtml: function(tier, v, prefix){
+        if (!v) return '<span class="vr">-</span>';
+        var tip = tier === "workspace" ? "수정 시각 " + this.full(v.t)
+                : (prefix || "") + v.h + " · " + v.a + " · " + this.full(v.t) + "\n" + v.s;
+        return '<span class="vr' + (Date.now() / 1000 - v.t < 600 ? " now" : "") + '" title="' + APP.esc(tip) + '">' + this.rel(v.t) + "</span>";
+    },
+
+    //------------------ 파일 경로 → 트리 ------------------
+    //   node = { name, path, dirs:{이름:node}, files:[row] }
+    tree: function(tier, rows, dirs){
+        var root = { name:"", path:"", dirs:{}, files:[] };
+        function dirNode(path){
+            var node = root;
+            if (!path) return node;
+            path.split("/").forEach(function(part){
+                var p = node.path ? node.path + "/" + part : part;
+                if (!node.dirs[part]) node.dirs[part] = { name:part, path:p, dirs:{}, files:[] };
+                node = node.dirs[part];
+            });
+            return node;
+        }
+        (dirs || []).forEach(function(d){ dirNode(d); });            // 빈 폴더도 표시
+        rows.forEach(function(r){
+            var i = r.file.lastIndexOf("/");
+            dirNode(i < 0 ? "" : r.file.slice(0, i)).files.push(r);
+        });
+        return root;
+    },
+    filesUnder: function(node){        // 폴더 안의 모든 파일 경로 (하위 폴더 포함)
+        var me = this, out = node.files.map(function(r){ return r.file; });
+        Object.keys(node.dirs).forEach(function(k){ out = out.concat(me.filesUnder(node.dirs[k])); });
+        return out;
+    },
+    rowsUnder: function(node){
+        var me = this, out = node.files.slice();
+        Object.keys(node.dirs).forEach(function(k){ out = out.concat(me.rowsUnder(node.dirs[k])); });
+        return out;
+    },
+    isOpen: function(tier, path){ return this.open[tier][path] !== false; },
+
+    //------------------ 트리 → HTML (폴더 먼저, 이름순 : 탐색기와 같은 순서) ------------------
+    treeHtml: function(tier, node, depth){
+        var me = this, h = "", pad = 6 + depth * 16;
+        Object.keys(node.dirs).sort(function(a, b){ return a.localeCompare(b); }).forEach(function(k){
+            var d = node.dirs[k], files = me.filesUnder(d), rows = me.rowsUnder(d);
+            var nsel = files.filter(function(f){ return me.sel[tier][f]; }).length;
+            var all  = files.length && nsel === files.length;
+            var open = me.isOpen(tier, d.path);
+            var nchg = rows.filter(function(r){ return me.changed(tier, r); }).length;
+            var dv   = rows.map(function(r){ return me.ver(tier, r); }).filter(Boolean).sort(function(a, b){ return b.t - a.t; })[0];
+            h += '<div class="fo' + (open ? " open" : "") + (all ? " sel" : "") + '" draggable="' + (files.length ? "true" : "false") + '"'
+               + ' data-tier="' + tier + '" data-dir="' + APP.esc(d.path) + '" data-part="' + (nsel && !all ? 1 : 0) + '" style="padding-left:' + pad + 'px">'
+               + '<span class="cr">▶</span><input type="checkbox"' + (all ? " checked" : "") + (files.length ? "" : " disabled") + '>'
+               + '<span class="fd">' + (open ? "📂" : "📁") + '</span>'
+               + '<span class="nm" title="' + APP.esc(d.path) + '">' + APP.esc(d.name) + "</span>"
+               + (tier === "workspace" ? '<button class="btn sm add" data-addfile="' + APP.esc(d.path) + '" title="이 폴더에 새 파일">＋</button>'
+                                       + '<button class="btn sm add" data-addfolder="' + APP.esc(d.path) + '" title="이 폴더에 새 폴더">📁＋</button>' : "")
+               + (files.length ? "" : '<span class="tag" title="git 은 빈 폴더를 저장하지 않습니다. 파일을 넣어야 버전에 포함됩니다.">빈 폴더</span>')
+               + (nchg ? '<span class="tag ' + (tier === "remote" ? "p" : "mod") + '">' + nchg + "</span>" : "")
+               + '<span class="cnt">' + files.length + "</span>" + me.verHtml(tier, dv, "폴더 안 최근 : ") + "</div>";
+            if (open) h += me.treeHtml(tier, d, depth + 1);
+        });
+        node.files.slice().sort(function(a, b){ return a.file.localeCompare(b.file); }).forEach(function(r){
+            var on = !!me.sel[tier][r.file];
+            h += '<div class="fi' + (on ? " sel" : "") + '" draggable="true" data-tier="' + tier + '" data-file="' + APP.esc(r.file) + '" style="padding-left:' + pad + 'px">'
+               + '<span class="sp"></span><input type="checkbox"' + (on ? " checked" : "") + ">" + me.icon(r.file)
+               + '<span class="nm" title="' + APP.esc(r.file) + ' (클릭해서 보기)">' + APP.esc(r.file.split("/").pop()) + "</span>"
+               + '<span class="tg">' + me.tags(tier, r) + "</span>" + me.verHtml(tier, me.ver(tier, r)) + "</div>";
+        });
+        return h;
+    },
+
+    //------------------ 그리기 ------------------
+    render: function(s){
+        var me = this;
+        if (!s || !s.ready || !$("#list_workspace").length) return;
+        ["workspace", "local", "remote"].forEach(function(tier){
+            var rows = s.files.filter(function(r){ return r[tier]; });
+            var dirs = (s.dirs || {})[tier] || [];
+            //------ 없어진 파일은 선택 해제
+            Object.keys(me.sel[tier]).forEach(function(f){ if (!rows.some(function(r){ return r.file === f; })) delete me.sel[tier][f]; });
+            $("#n_" + tier).text("폴더 " + dirs.length + " · 파일 " + rows.length);
+            //------ '변경만' 보기 : 할 일이 남은 파일과 그 상위 폴더만
+            var only  = me.only[tier], shown = only ? rows.filter(function(r){ return me.changed(tier, r); }) : rows;
+            $(".only[data-tier='" + tier + "']").toggleClass("on", only).text(only ? "변경만 ✓ " + shown.length : "변경만");
+            var html = me.treeHtml(tier, me.tree(tier, shown, only ? [] : dirs), 0);
+            var head = '<div class="fhead"><span class="c1">이름</span><span class="c3">' + (tier === "workspace" ? "수정 시각" : "마지막 버전") + "</span></div>";
+            $("#list_" + tier).html(html ? head + html
+                : '<div class="empty"><b>' + (only ? "변경된 파일이 없어요" : "비어 있어요") + "</b>"
+                  + (only ? "[변경만] 을 다시 눌러 전체를 보세요" : tier === "workspace" ? "새 파일/폴더를 만들거나 PC 파일을 끌어다 놓으세요"
+                     : tier === "remote" && me.noRemote() ? "origin/" + APP.esc(s.sync.branch) + " 브랜치가 아직 원격에 없어요.<br>local → remote 로 끌어다 놓으면(push) 이 브랜치가 원격에 만들어집니다."
+                     : "다른 단계에서 파일을 끌어오세요") + "</div>");
+            $("#list_" + tier + " .fo[data-part='1'] input").prop("indeterminate", true);   // 일부만 선택된 폴더
+        });
+
+        var y = s.sync;
+        $("#brLocal option:selected").length || $("#brLocal").html('<option>' + APP.esc(y.branch || "-") + '</option>');
+        if (!BRBAR.info) $("#brRemote").text("origin/" + (y.branch || "-"));
+        $("#s_workspace").html(s.files.some(function(r){ return r.workspace && (!r.local || r.ws_diff); }) ? '<span class="tag mod">저장 안 한 변경 있음 → local 로 끌어다 놓기</span>' : "");
+        $("#s_local").html(
+              (y.ahead  > 0 ? '<span class="tag new">↑ 올릴 커밋 ' + y.ahead + "개 → remote 로</span>" : "")
+            + (y.ahead == null ? '<span class="tag new" title="파일은 시작한 브랜치에서 그대로 복사된 상태입니다. push 하면 원격에 이 브랜치가 생깁니다.">원격에 아직 없는 브랜치 → push 하면 생김</span>' : "")
+            + (s.merging ? '<span class="tag cf">충돌 해결 중</span>' : "")
+        );
+        $("#s_remote").html(y.behind > 0 ? '<span class="tag mod">↓ 받을 커밋 ' + y.behind + "개 → local 로</span>" : (y.ahead === 0 && y.behind === 0 ? '<span class="tag g">local 과 같음</span>' : ""));
+        $("#f_local").html(s.last ? "마지막 버전 : <b>" + APP.esc(s.last.hash) + "</b> " + APP.esc(s.last.msg) + " · " + APP.esc(s.last.date) : "");
+        $("#r_url").text("origin : " + (s.remote_url || "-")).attr("title", s.remote_url || "");
+        me.loadLog();
+    },
+    rerender: function(){ if (APP.st) this.render(APP.st); },
+    loadLog: function(){
+        $.getJSON("/api/gitlog").done(function(r){
+            var logs = r.logs.slice(0, 8);
+            if (!logs.length) return;
+            $("#bLog").html(logs.map(function(l){
+                return '<div><span class="tm">' + APP.esc(l.time.slice(11)) + '</span><span class="rp">' + APP.esc(l.repo) + '</span>'
+                     + '<span class="c ' + (l.ok ? "" : "x") + '" title="' + APP.esc(l.msg) + '">' + (l.ok ? "" : "✘ ") + APP.esc(l.cmd) + "</span></div>";
+            }).join(""));
+        });
+    },
+
+    //------------------ 폴더 찾기 / 펼치기 ------------------
+    dirFiles: function(tier, path){        // 폴더 경로 → 그 안의 모든 파일
+        return APP.st.files.filter(function(r){ return r[tier] && r.file.indexOf(path + "/") === 0; }).map(function(r){ return r.file; });
+    },
+    toggleOpen: function(tier, path){ this.open[tier][path] = !this.isOpen(tier, path); this.rerender(); },
+    expand: function(tier, on){
+        var me = this;
+        ((APP.st.dirs || {})[tier] || []).forEach(function(d){ me.open[tier][d] = on; });
+        me.rerender();
+    },
+
+    //------------------ 선택 ------------------
+    selected: function(tier){ return Object.keys(this.sel[tier]); },
+    setSel  : function(tier, files, on){
+        var me = this;
+        files.forEach(function(f){ if (on) me.sel[tier][f] = 1; else delete me.sel[tier][f]; });
+        me.rerender();
+    },
+    selAll: function(tier){
+        var me = this, files = APP.st.files.filter(function(r){ return r[tier]; }).map(function(r){ return r.file; });
+        var all = files.length && files.every(function(f){ return me.sel[tier][f]; });
+        me.setSel(tier, files, !all);
+    },
+
+    //------------------ 화살표 버튼 (드래그 대신 클릭) ------------------
+    arrow: function(src, dst){
+        APP.drag(src, dst, this.selected(src));     // 파일이 필요한 방향인지는 APP.drag 에서 검사
+    },
+
+    //------------------ 새 폴더 ------------------
+    newFolder: function(parent){
+        var me = this, name = prompt((parent ? "workspace/" + parent + " 안에" : "workspace 에") + " 만들 폴더 이름");
+        if (!name || !$.trim(name)) return;
+        var path = (parent ? parent + "/" : "") + $.trim(name);
+        APP.post("/api/folder/create", { path:path })
+           .done(function(r){
+                APP.toast(r.msg, "ok");
+                if (parent) me.open.workspace[parent] = true;
+                APP.state(false);
+           })
+           .fail(function(x){ APP.err(x); });
+    },
+
+    //------------------ PC 파일/폴더 업로드 ------------------
+    //   items : [{file, path}]  path = 폴더째 드롭했을 때 상대경로
+    upload: function(items, folder){
+        if (!items.length){ APP.toast("업로드할 파일이 없습니다. (빈 폴더는 올라가지 않아요)", "err"); return; }
+        var fd = new FormData();
+        items.forEach(function(it){ fd.append("files", it.file); fd.append("paths", it.path || it.file.name); });
+        fd.append("folder", folder || "");
+        if (folder) this.open.workspace[folder] = true;
+        $.ajax({ url:"/api/upload", type:"POST", data:fd, processData:false, contentType:false, dataType:"json" })
+         .done(function(r){ APP.toast(r.msg, "ok"); APP.state(false); })
+         .fail(function(x){ APP.err(x, "업로드 실패"); });
+    },
+    //------ 탐색기에서 끌어온 항목 → 폴더 안까지 모든 파일 수집 (webkitGetAsEntry)
+    collect: function(dt, done){
+        var items = dt.items, entries = [], out = [], pending = 0;
+        for (var i = 0; items && i < items.length; i++){
+            var en = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
+            if (en) entries.push(en);
+        }
+        if (!entries.length){                                       // 폴더 읽기를 지원하지 않는 브라우저
+            done(Array.prototype.map.call(dt.files || [], function(f){ return { file:f, path:f.name }; }));
+            return;
+        }
+        function finish(){ if (--pending === 0) done(out); }
+        function walk(en, prefix){
+            pending++;
+            if (en.isFile){
+                en.file(function(f){ out.push({ file:f, path:prefix + f.name }); finish(); }, finish);
+            } else if (en.isDirectory){
+                var rd = en.createReader(), all = [];
+                (function readAll(){                                // 100개씩 끊어서 읽힘 → 빈 배열이 올 때까지 반복
+                    rd.readEntries(function(list){
+                        if (!list.length){ all.forEach(function(c){ walk(c, prefix + en.name + "/"); }); finish(); return; }
+                        all = all.concat(Array.prototype.slice.call(list)); readAll();
+                    }, finish);
+                })();
+            } else finish();
+        }
+        entries.forEach(function(en){ walk(en, ""); });
+    }
+};
+
+//------------------ 이벤트 (.page 네임스페이스 : 페이지 이동 시 자동 해제) ------------------
+$(document).on("state.page", function(e, s){ BOARD.render(s); });
+$(document).on("change.page", ".qsel", function(){
+    var v = $(this).val(); $(this).val("");
+    if (v) BOARD.selBy($(this).data("tier"), v);
+});
+$(document).on("click.page", ".btn.only", function(){
+    var t = $(this).data("tier"); BOARD.only[t] = !BOARD.only[t]; BOARD.rerender();
+});
+
+//------ 파일 : 체크 / 이름 클릭(보기) / 줄 클릭(선택)
+$(document).on("change.page", ".fi input", function(){
+    var $f = $(this).closest(".fi");
+    BOARD.setSel($f.data("tier"), [$f.attr("data-file")], this.checked);
+});
+$(document).on("click.page", ".fi .nm", function(){
+    var $f = $(this).closest(".fi");
+    APP.openFile($f.data("tier"), $f.attr("data-file"));
+});
+$(document).on("click.page", ".fi", function(e){
+    if ($(e.target).is("input, .nm")) return;
+    var $f = $(this), t = $f.data("tier"), f = $f.attr("data-file");
+    BOARD.setSel(t, [f], !BOARD.sel[t][f]);
+});
+
+//------ 폴더 : 체크(안의 파일 전체) / 클릭(펼치기·접기) / ＋ 버튼
+$(document).on("change.page", ".fo input", function(){
+    var $d = $(this).closest(".fo"), t = $d.data("tier");
+    BOARD.setSel(t, BOARD.dirFiles(t, $d.attr("data-dir")), this.checked);
+});
+$(document).on("click.page", ".fo", function(e){
+    if ($(e.target).is("input, button")) return;
+    BOARD.toggleOpen($(this).data("tier"), $(this).attr("data-dir"));
+});
+$(document).on("click.page", "[data-addfile]", function(){
+    var d = $(this).attr("data-addfile");
+    APP.newFile(); $("#fmName").val(d + "/").focus();
+});
+$(document).on("click.page", "[data-addfolder]", function(){ BOARD.newFolder($(this).attr("data-addfolder")); });
+
+$(document).on("change.page", "#bUpload", function(){
+    if (this.files.length) BOARD.upload(Array.prototype.map.call(this.files, function(f){ return { file:f, path:f.name }; }));
+    this.value = "";
+});
+
+//------------------ 드래그 시작 : 선택된 파일 묶음 / 이 파일 하나 / 폴더 안 전체 ------------------
+$(document).on("dragstart.page", ".fi, .fo", function(e){
+    var $x = $(this), t = $x.data("tier"), files;
+    if ($x.hasClass("fo")){
+        files = BOARD.dirFiles(t, $x.attr("data-dir"));
+    } else {
+        var f = $x.attr("data-file");
+        files = BOARD.sel[t][f] ? BOARD.selected(t) : [f];
+    }
+    if (!files.length){ e.preventDefault(); return; }
+    BOARD.dragging = { src:t, files:files };
+    e.originalEvent.dataTransfer.effectAllowed = "copyMove";
+    e.originalEvent.dataTransfer.setData("text/plain", files.join(", "));
+    $x.addClass("dragging");
+    $(".fi[data-tier='" + t + "']").filter(function(){ return files.indexOf($(this).attr("data-file")) >= 0; }).addClass("dragging");
+    $(".tier").each(function(){
+        var dst = $(this).data("tier");
+        $(this).toggleClass("no", dst !== t && !DRAG_INFO[t + ">" + dst]);
+    });
+});
+$(document).on("dragend.page", ".fi, .fo", function(){
+    BOARD.dragging = null;
+    $(".fi, .fo").removeClass("dragging dropin"); $(".tier").removeClass("over no");
+});
+
+//------------------ 놓을 곳 표시 / 놓기 ------------------
+//   PC 파일을 workspace 의 폴더 위에 놓으면 → 그 폴더 안으로 업로드
+$(document).on("dragover.page", ".tier", function(e){
+    var dst = $(this).data("tier"), d = BOARD.dragging;
+    var osFile = !d && e.originalEvent.dataTransfer.types.indexOf("Files") >= 0;
+    var ok = (d && d.src !== dst && DRAG_INFO[d.src + ">" + dst]) || (osFile && dst === "workspace");
+    if (!ok) return;
+    e.preventDefault();
+    var $fo = osFile ? $(e.target).closest(".tier[data-tier='workspace'] .fo") : $();
+    $(".fo.dropin").not($fo).removeClass("dropin");
+    $fo.addClass("dropin");
+    var txt = osFile ? "PC 파일/폴더 업로드<small>workspace" + ($fo.length ? "/" + APP.esc($fo.attr("data-dir")) : "") + " 에 복사됩니다</small>"
+                     : DRAG_INFO[d.src + ">" + dst] + "<small>" + APP.esc(d.files.length + "개 파일") + "</small>";
+    $(this).addClass("over").find(".mask div").html(txt);
+});
+$(document).on("dragleave.page", ".tier", function(e){
+    if (!this.contains(e.originalEvent.relatedTarget)){ $(this).removeClass("over"); $(".fo.dropin").removeClass("dropin"); }
+});
+$(document).on("drop.page", ".tier", function(e){
+    e.preventDefault();
+    var dst = $(this).data("tier"), d = BOARD.dragging;
+    var folder = $(".fo.dropin").attr("data-dir") || "";
+    $(".tier").removeClass("over no"); $(".fo").removeClass("dropin");
+    if (d){ APP.drag(d.src, dst, d.files); BOARD.dragging = null; return; }
+    var dt = e.originalEvent.dataTransfer;
+    if (dst === "workspace" && dt) BOARD.collect(dt, function(items){ BOARD.upload(items, folder); });
+});
+
+/*===================================================================
+  브랜치 선택 상자 (local · remote 머리줄) : 이동 · 가져오기 · main 에 합치기(미리보기) · 차례로 합치기 · PR
+===================================================================*/
+var BRBAR = {
+    info  : null,
+    chk   : [],             // 합칠 브랜치 : 체크한 순서 그대로
+    QKEY  : "gitAgentMergeQueue",
+    load: function(){
+        var me = this;
+        if (me.busy) return; me.busy = true;
+        $.getJSON("/api/branches")
+         .done(function(r){ me.info = r; me.render(); })
+         .always(function(){ me.busy = false; });
+    },
+    all: function(){
+        var i = this.info; if (!i) return [];
+        return i.local.concat(i.remote_only.map(function(b){ return $.extend({ ronly:true }, b); }));
+    },
+    queue: function(v){
+        if (v === undefined){ try { return JSON.parse(sessionStorage.getItem(this.QKEY) || "null"); } catch(e){ return null; } }
+        if (v && v.remaining && v.remaining.length) sessionStorage.setItem(this.QKEY, JSON.stringify(v));
+        else sessionStorage.removeItem(this.QKEY);
+    },
+    cur : function(){ var i = this.info; return i ? i.local.filter(function(b){ return b.current; })[0] : null; },
+    find: function(name, ronly){ return this.all().filter(function(b){ return b.branch === name && !!b.ronly === !!ronly; })[0]; },
+    //------ 선택 상자 글자 : 이름 · main 대비 +/− · 합쳐짐 · push 상태
+    label: function(b){
+        var s = b.branch;
+        if (b.base) s += "  (기준)";
+        else s += "  +" + (b.ahead == null ? "?" : b.ahead) + "/−" + (b.behind == null ? "?" : b.behind) + (b.merged ? "  · 새 커밋 없음" : "");
+        if (!b.pushed)       s += "  · 원격에 없음";
+        else if (b.unpushed) s += "  · push 전 " + b.unpushed;
+        return s;
+    },
+    opt: function(v, t, sel, dis, title){
+        var e = APP.esc;
+        return '<option value="' + e(v) + '"' + (sel ? " selected" : "") + (dis ? " disabled" : "") + (title ? ' title="' + e(title) + '"' : "") + ">" + e(t) + "</option>";
+    },
+    render: function(){
+        var me = this, i = me.info; if (!i) return;
+        var cur = me.cur(), base = i.base, o = me.opt.bind(me), h;
+        //------ local : 내 브랜치 (선택 = 이동) + 원격에만 (선택 = 가져오기)
+        h = i.local.map(function(b){ return o(b.branch, me.label(b), b.current, false, (b.subject || "") + " · " + (b.author || "") + " · " + BOARD.rel(b.t)); }).join("");
+        if (i.remote_only.length)
+            h += '<optgroup label="☁ 원격에만 있음 (선택하면 가져오기)">' + i.remote_only.map(function(b){
+                return o("@" + b.branch, "⬇ origin/" + b.branch + "  · " + b.author + " · " + BOARD.rel(b.t), false, false, b.subject);
+            }).join("") + "</optgroup>";
+        $("#brLocal").html(h).attr("title", "브랜치 이동 (git switch) / 팀원 브랜치 가져오기 · 지금 : " + (cur ? me.label(cur) : "-"));
+        //------ remote : 표시만 (local 현재 브랜치의 짝 = push · pull 대상). 브랜치 이동·가져오기는 local 상자에서
+        var rt = !cur ? "" : !cur.pushed ? '<span class="tag mod">아직 없음 · push 하면 생김</span>'
+               : cur.unpushed ? '<span class="tag mod">push 전 ' + cur.unpushed + '</span>' : '<span class="tag g">local 과 연결됨</span>';
+        $("#brRemote").html('<b>origin/' + APP.esc(cur ? cur.branch : (i.current || "-")) + '</b> ' + rt
+            + (i.remote_only.length ? ' <span class="tag new" title="local 브랜치 상자의 \'원격에만\' 묶음에서 가져올 수 있습니다">팀원 브랜치 ' + i.remote_only.length + '개 더</span>' : ''));
+        //------ 브랜치 작업 메뉴
+        var cand   = i.local.filter(function(b){ return !b.base && b.ahead > 0; });
+        var merged = i.local.filter(function(b){ return b.merged && !b.current; });
+        var canCur = cur && !cur.base && cur.ahead > 0;
+        h = o("", "🌿 브랜치 작업 ▾", true);
+        h += canCur ? o("merge", "🔀 " + cur.branch + " → " + base + " 합치기 (미리보기)")
+                    : o("", "🔀 현재 브랜치 → " + base + " 합치기 (" + (cur && cur.base ? "지금 " + base + " 입니다" : "새 커밋 없음") + ")", false, true);
+        h += cand.length ? o("pick", "🔀 브랜치 골라서 " + base + " 에 합치기… (" + cand.length + ")") : "";
+        if (i.github) h += canCur ? o("pr", "📬 " + cur.branch + " PR로 올리기 (GitHub)")
+                                  : o("", "📬 PR로 올리기 (작업 브랜치로 이동 후 가능)", false, true);
+        h += o("new", "＋ 새 브랜치 만들기…");
+        h += merged.length ? o("clean", "🗑 새 커밋 없는 브랜치 정리… (" + merged.length + ")") : "";
+        h += o("page", "📋 브랜치 · 머지 화면으로");
+        $("#brAct").html(h);
+        //------ 이어서 합칠 대기열
+        var qu = me.queue();
+        if (qu && qu.remaining && qu.remaining.length){
+            $("#bbQueue").addClass("show").html("⏸ 차례로 합치기 남은 브랜치 " + qu.remaining.length + "개 : <b>" + qu.remaining.map(APP.esc).join(" → ")
+                + '</b> <button class="btn sm g" id="bbQNext">▶ 다음 브랜치 계속</button><button class="btn sm" id="bbQClear">대기열 비우기</button>'
+                + (i.merging ? ' <span>(충돌을 먼저 해결하세요 → <a href="?page=conflict" data-page="conflict">충돌 해결</a>)</span>' : ''));
+        } else $("#bbQueue").removeClass("show").empty();
+    },
+    //------ 선택 상자 : 이동 / 가져오기
+    choose: function(v){
+        if (!v) return;
+        if (v.charAt(0) === "@") this.act("track", v.slice(1));
+        else if (!this.cur() || v !== this.cur().branch) this.act("switch", v);
+    },
+    menu: function(v){
+        var cur = this.cur();
+        if      (v === "merge") this.preview(cur.branch);
+        else if (v === "pr")    this.pr(cur.branch);
+        else if (v === "pick")  this.pick();
+        else if (v === "new")   this.create();
+        else if (v === "clean") this.clean();
+        else if (v === "page")  { APP.go("branch", true); return; }
+        this.render();
+    },
+
+    //------ 단순 동작 : 이동 / 삭제 / 가져오기 / 새 브랜치
+    act: function(action, name){
+        var me = this;
+        APP.post("/api/branch", { action:action, name:name })
+          .done(function(r){ APP.toast(r.msg, r.ok ? "ok" : "err"); })
+          .fail(function(x){ APP.err(x); })
+          .always(function(){ APP.state(false); });
+    },
+    create: function(){
+        var me = this, e = APP.esc, i = me.info; if (!i) return;
+        $("#mgTitle").text("＋ 새 브랜치 만들기");
+        $("#mgSub").text("새 브랜치는 빈 공간이 아니라, 고른 브랜치의 마지막 버전을 그대로 이어받아 시작합니다 (파일도 그대로).");
+        $("#mgBody").html('<div class="form-row"><label>브랜치 이름</label><input type="text" id="nbName" placeholder="예) feature_login, fix_typo"></div>'
+            + '<div class="form-row"><label>어디서 갈라질까요? (시작 브랜치)</label><select id="nbFrom" class="brsel" style="max-width:none;width:100%;height:40px;font-family:inherit;font-size:14px;line-height:1.4;padding:0 10px">'
+            + i.local.map(function(b){ return '<option value="' + e(b.branch) + '"' + (b.base ? " selected" : "") + '>' + e(b.branch + (b.base ? "  (기준 · 권장)" : "") + (b.current ? "  (지금 브랜치)" : "") + (b.behind ? "  · " + i.base + " 보다 " + b.behind + "커밋 뒤처짐" : "")) + '</option>'; }).join("")
+            + '</select></div><div class="mg-msg" id="nbHint"></div>');
+        function hint(){
+            var b = me.find($("#nbFrom").val()) || {};
+            $("#nbHint").text(b.base ? "✔ 최신 " + i.base + " 에서 시작합니다. 새 기능은 보통 여기서 시작해요."
+                : "⚠ " + b.branch + " 에서 시작합니다." + (b.behind ? " " + i.base + " 의 최근 커밋 " + b.behind + "개가 빠진 옛날 파일로 시작해요." : "") + " 이 브랜치 작업을 이어서 할 때만 고르세요.");
+        }
+        $("#nbFrom").on("change", hint); hint();
+        $("#mgActs").html('<button class="btn" onclick="APP.closeModal(\'#mgModal\')">취소</button><button class="btn g" id="mgGo">만들고 이동</button>');
+        APP.openModal("#mgModal"); $("#nbName").focus();
+        $("#mgGo").on("click", function(){
+            var n = $.trim($("#nbName").val()); if (!n){ $("#nbName").focus(); return; }
+            APP.post("/api/branch", { action:"create", name:n, start:$("#nbFrom").val() })
+              .done(function(r){ APP.toast(r.msg, r.ok ? "ok" : "err"); if (r.ok) APP.closeModal("#mgModal"); })
+              .fail(function(x){ APP.err(x); })
+              .always(function(){ APP.state(false); });
+        });
+        $("#nbName").on("keydown", function(ev){ if (ev.key === "Enter") $("#mgGo").click(); });
+    },
+
+    //------ 합쳐진 브랜치 정리 (git branch -d)
+    clean: function(){
+        var me = this, e = APP.esc, base = me.info.base;
+        var list = me.info.local.filter(function(b){ return b.merged && !b.current; });
+        $("#mgTitle").text("🗑 새 커밋이 없는 브랜치 정리");
+        $("#mgSub").text(base + " 에 없는 커밋이 하나도 없는 브랜치들입니다 (이미 합쳤거나, 만들고 아직 커밋 안 함). 지워도 기록은 " + base + " 에 남습니다. (git branch -d)");
+        $("#mgBody").html('<div class="mg-sec"><div class="mg-list" id="mgClean">' + list.map(function(b){
+            return '<div><label><input type="checkbox"' + (b.t > Date.now() / 1000 - 86400 && !b.pushed ? "" : " checked") + ' value="' + e(b.branch) + '"><code>' + e(b.branch) + '</code><span style="color:var(--gray);margin-left:auto">' + e(BOARD.rel(b.t) + " · " + b.subject) + '</span></label></div>';
+        }).join("") + '</div></div>');
+        $("#mgActs").html('<button class="btn" onclick="APP.closeModal(\'#mgModal\')">취소</button><button class="btn r" id="mgGo">🗑 선택한 브랜치 삭제</button>');
+        APP.openModal("#mgModal");
+        $("#mgGo").on("click", function(){
+            var left = $("#mgClean input:checked").map(function(){ return this.value; }).get(), msgs = [];
+            if (!left.length) return;
+            $(this).prop("disabled", true);
+            (function next(){
+                if (!left.length){ APP.toast(msgs.join(" / "), "ok"); APP.closeModal("#mgModal"); APP.state(false); return; }
+                APP.post("/api/branch", { action:"delete", name:left.shift() }).always(function(x){ msgs.push((x && x.msg) || ""); next(); });
+            })();
+        });
+    },
+
+    //------ 합치기 미리보기
+    preview: function(src){
+        var me = this, e = APP.esc, into = me.info.base;
+        $("#mgTitle").text("🔀 " + src + " → " + into + " 합치기 미리보기");
+        $("#mgSub").text("아직 아무것도 바뀌지 않았습니다. 확인 후 [합치기] 를 누르면 실제로 머지합니다.");
+        $("#mgBody").html('<div class="mg-msg"><span class="spinner"></span> 미리 계산 중… (git log · git diff · git merge-tree)</div>');
+        $("#mgActs").html('<button class="btn" onclick="APP.closeModal(\'#mgModal\')">취소</button>');
+        APP.openModal("#mgModal");
+        APP.post("/api/merge/preview", { src:src, into:into }).done(function(r){
+            if (!r.ok){ $("#mgBody").html('<div class="mg-msg err">' + e(r.msg) + '</div>'); return; }
+            var cf = r.conflicts || [], h = '<div class="mg-chips">'
+                + '<span>📝 들어올 커밋 ' + r.ahead + '개</span><span>📄 바뀌는 파일 ' + r.files.length + '개</span>'
+                + (r.conflicts == null ? '<span>충돌 예측 불가</span>' : cf.length ? '<span class="bad">⚔️ 충돌 예상 ' + cf.length + '개</span>' : '<span class="good">✔ 충돌 없음</span>')
+                + '<span>' + (r.fast_forward ? "⏩ Fast-forward (앞으로 당기기)" : r.merged ? "이미 합쳐짐" : "🔗 머지 커밋이 새로 생김") + '</span></div>';
+            h += '<div class="mg-sec"><h4>들어올 커밋 (git log ' + e(into) + '..' + e(src) + ')</h4><div class="mg-list">'
+               + (r.commits.map(function(c){ return '<div><code>' + e(c.hash) + '</code><span style="flex:1">' + e(c.msg) + '</span><span style="color:var(--gray)">' + e(c.author) + ' · ' + e(BOARD.rel(c.t)) + '</span></div>'; }).join("") || '<div>(없음)</div>') + '</div></div>';
+            h += '<div class="mg-sec"><h4>바뀌는 파일 (git diff --name-status ' + e(into) + '...' + e(src) + ')</h4><div class="mg-list">'
+               + (r.files.map(function(f){ var c = cf.indexOf(f.file) >= 0; return '<div><b style="width:16px">' + e(f.st) + '</b><span style="flex:1"' + (c ? ' class="cf"' : '') + '>' + e(f.file) + '</span>' + (c ? '<span class="tag cf">충돌 예상</span>' : '') + '</div>'; }).join("") || '<div>(없음)</div>') + '</div></div>';
+            if (cf.length) h += '<div class="mg-msg err">⚔️ 두 브랜치가 같은 곳을 다르게 고쳤습니다. 합치면 충돌 해결 화면으로 이동해 어느 쪽을 남길지 고르게 됩니다.</div>';
+            $("#mgBody").html(h);
+            $("#mgActs").html('<button class="btn" onclick="APP.closeModal(\'#mgModal\')">취소</button>'
+                + '<button class="btn ' + (cf.length ? "r" : "g") + '" id="mgGo">' + (cf.length ? "그래도 합치기 (충돌 해결로)" : "🔀 " + e(into) + " 에 합치기") + '</button>');
+            $("#mgGo").on("click", function(){ me.mergeRun([src]); });
+        }).fail(function(x){ $("#mgBody").html('<div class="mg-msg err">' + e((x.responseJSON || {}).msg || "미리보기 실패") + '</div>'); });
+    },
+
+    //------ 브랜치 골라서 합치기 : 체크한 순서대로 + 브랜치별 충돌 예상 (1개면 그냥 합치기)
+    pick: function(){
+        var me = this, e = APP.esc, into = me.info.base;
+        var list = me.info.local.filter(function(b){ return !b.base && b.ahead > 0; });
+        me.chk = me.chk.filter(function(n){ return list.some(function(b){ return b.branch === n; }); });
+        $("#mgTitle").text("🔀 브랜치를 골라 " + into + " 에 합치기");
+        $("#mgSub").text("체크한 순서대로 한 개씩 합칩니다. 충돌이 나면 거기서 멈추고, 해결 후 [다음 브랜치 계속] 으로 이어 갑니다.");
+        $("#mgBody").html('<div class="mg-sec"><div class="mg-list" id="mgMany">' + list.map(function(b){
+            return '<div data-b="' + e(b.branch) + '"><label><input type="checkbox" class="mgchk" value="' + e(b.branch) + '"><span class="ord"></span><code>' + e(b.branch) + '</code></label>'
+                 + '<span class="st"><span class="spinner"></span></span><button class="btn sm" data-prev="' + e(b.branch) + '">자세히</button></div>';
+        }).join("") + '</div></div>');
+        $("#mgActs").html('<button class="btn" onclick="APP.closeModal(\'#mgModal\')">취소</button><button class="btn sm" id="mgOld" title="마지막 커밋이 오래된 브랜치부터">오래된 것부터 정렬</button><button class="btn g" id="mgGo" disabled>▶ 차례로 합치기</button>');
+        APP.openModal("#mgModal");
+        function sync(){
+            $("#mgMany > div").each(function(){
+                var k = me.chk.indexOf($(this).attr("data-b"));
+                $(this).find(".mgchk").prop("checked", k >= 0); $(this).find(".ord").text(k >= 0 ? k + 1 : "");
+            });
+            $("#mgGo").prop("disabled", !me.chk.length).text("▶ " + me.chk.length + "개 차례로 " + into + " 에 합치기");
+        }
+        sync();
+        list.forEach(function(b){
+            APP.post("/api/merge/preview", { src:b.branch, into:into }).done(function(r){
+                var cf = (r.conflicts || []).length;
+                $('#mgMany div[data-b="' + b.branch.replace(/"/g, '\\"') + '"] .st').html(!r.ok ? e(r.msg) : '+' + r.ahead + ' 커밋 · 파일 ' + r.files.length + ' · '
+                    + (cf ? '<span class="tag cf">충돌 예상 ' + cf + '</span>' : '<span class="tag g">' + e(into) + ' 기준 충돌 없음</span>'));
+            });
+        });
+        $("#mgMany").on("change", ".mgchk", function(){
+            var k = me.chk.indexOf(this.value);
+            if (this.checked && k < 0) me.chk.push(this.value);
+            if (!this.checked && k >= 0) me.chk.splice(k, 1);
+            sync();
+        });
+        $("#mgMany").on("click", "[data-prev]", function(){ me.preview($(this).attr("data-prev")); });
+        $("#mgOld").on("click", function(){
+            me.chk.sort(function(a, b){ return (me.find(a) || {}).t - (me.find(b) || {}).t; }); sync();
+        });
+        $("#mgGo").on("click", function(){ me.mergeRun(me.chk.slice()); });
+    },
+
+    //------ 실제 머지 (1개든 여러 개든 /api/merge_many 로 차례로)
+    mergeRun: function(srcs){
+        var me = this, e = APP.esc, into = me.info.base;
+        $("#mgActs button").prop("disabled", true);
+        $("#mgGo").html('<span class="spinner"></span> 합치는 중');
+        APP.post("/api/merge_many", { srcs:srcs, into:into }).done(function(r){
+            var merged = r.merged || [];
+            me.chk = me.chk.filter(function(n){ return merged.indexOf(n) < 0 && n !== r.failed; });
+            if (r.ok){
+                me.queue(null);
+                $("#mgTitle").text("✅ " + merged.length + "개 브랜치를 " + into + " 에 합쳤어요");
+                $("#mgSub").text("이제 " + into + " 가 현재 브랜치입니다. 팀과 공유하려면 원격에 올리세요.");
+                $("#mgBody").html('<div class="mg-msg ok">' + e(r.msg) + '</div>');
+                var acts = '<button class="btn" onclick="APP.closeModal(\'#mgModal\')">닫기</button>';
+                acts += '<button class="btn r" id="mgDel">🗑 합친 브랜치 삭제 (' + merged.length + ')</button>';
+                acts += '<button class="btn b" id="mgPush">☁ ' + e(into) + ' 를 원격에 올리기 (push)</button>';
+                $("#mgActs").html(acts);
+                $("#mgPush").on("click", function(){ APP.closeModal("#mgModal"); APP.runDrag("local", "remote", [], null); });
+                $("#mgDel").on("click", function(){
+                    $(this).prop("disabled", true);
+                    var left = merged.slice(), msgs = [];
+                    (function next(){
+                        if (!left.length){ APP.toast(msgs.join(" / "), "ok"); APP.closeModal("#mgModal"); APP.state(false); return; }
+                        APP.post("/api/branch", { action:"delete", name:left.shift() }).always(function(x){ msgs.push((x && x.msg) || ""); next(); });
+                    })();
+                });
+            } else {
+                var rest = r.failed && r.conflicts && r.conflicts.length ? (r.remaining || []) : [];
+                me.queue(rest.length ? { into:into, remaining:rest } : null);
+                $("#mgTitle").text(r.conflicts && r.conflicts.length ? "⚔️ " + r.failed + " 를 합치다 충돌이 났어요" : "⚠️ 합치기를 끝내지 못했어요");
+                $("#mgSub").text((merged.length ? "먼저 합쳐진 브랜치 : " + merged.join(", ") + " · " : "") + (rest.length ? "남은 브랜치 " + rest.length + "개는 충돌 해결 후 [다음 브랜치 계속]" : ""));
+                $("#mgBody").html('<div class="mg-msg err">' + e(r.msg) + '</div>');
+                var acts = '<button class="btn" onclick="APP.closeModal(\'#mgModal\')">닫기</button>';
+                if (r.conflicts && r.conflicts.length) acts += '<button class="btn r" onclick="APP.closeModal(\'#mgModal\');APP.go(\'conflict\')">⚔️ 충돌 해결하러 가기</button>';
+                $("#mgActs").html(acts);
+            }
+        }).fail(function(x){ APP.err(x); $("#mgActs button").prop("disabled", false); })
+          .always(function(){ APP.state(false); });
+    },
+    queueNext: function(){
+        var qu = this.queue();
+        if (!qu) return;
+        if (this.info && this.info.merging){ APP.toast("충돌 해결 중입니다. 충돌 해결 화면에서 먼저 마무리하세요.", "err"); return; }
+        $("#mgTitle").text("▶ 다음 브랜치 계속"); $("#mgSub").text(qu.remaining.join(" → "));
+        $("#mgBody").html(""); $("#mgActs").html('<button class="btn g" id="mgGo">합치는 중</button>');
+        APP.openModal("#mgModal");
+        this.mergeRun(qu.remaining);
+    },
+
+    //------ PR 로 올리기 : push → GitHub PR 화면 (팝업 차단 피하려고 클릭 순간 빈 창을 먼저 연다)
+    pr: function(name){
+        var me = this, e = APP.esc, w = window.open("", "_blank");
+        if (w) try { w.document.write('<p style="font:15px sans-serif;padding:30px">브랜치 ' + e(name) + ' 를 원격에 올리는 중… 잠시 후 GitHub PR 화면이 열립니다.</p>'); } catch(x){}
+        APP.toast(name + " push 중…");
+        APP.post("/api/pr", { branch:name }).done(function(r){
+            $("#mgTitle").text(r.ok ? "📬 PR 만들기 화면을 열었어요" : "⚠️ PR 로 올리지 못했어요");
+            $("#mgSub").text(name + " → " + me.info.base);
+            if (r.ok){
+                if (w) w.location.href = r.url;
+                $("#mgBody").html('<div class="mg-msg ok">' + e(r.msg) + '</div><div class="mg-sec"><h4>창이 안 열렸다면</h4><a href="' + e(r.url) + '" target="_blank" rel="noopener">' + e(r.url) + '</a></div>'
+                    + '<div class="mg-msg">PR 은 GitHub 에서 팀원이 검토한 뒤 [Merge pull request] 로 합칩니다. 합쳐진 뒤 이 화면에서 ⟳ 새로고침(fetch) → pull 하면 내 ' + e(me.info.base) + ' 에도 들어옵니다.</div>');
+            } else {
+                if (w) w.close();
+                $("#mgBody").html('<div class="mg-msg err">' + e(r.msg) + '</div>');
+            }
+            $("#mgActs").html('<button class="btn g" onclick="APP.closeModal(\'#mgModal\')">확인</button>');
+            APP.openModal("#mgModal");
+        }).fail(function(x){ if (w) w.close(); APP.err(x); })
+          .always(function(){ APP.state(false); });
+    }
+};
+
+//------------------ 브랜치 선택 상자 이벤트 ------------------
+$(document).on("state.page", function(){ BRBAR.load(); });
+$(document).on("change.page", "#brLocal", function(){ BRBAR.choose($(this).val()); });
+$(document).on("change.page", "#brAct", function(){ BRBAR.menu($(this).val()); });
+$(document).on("click.page", "#bbQNext", function(){ BRBAR.queueNext(); });
+$(document).on("click.page", "#bbQClear", function(){ BRBAR.queue(null); BRBAR.render(); });
+
+//------------------ 첫 그리기 ------------------
+if (APP.st) BOARD.render(APP.st);
+APP.state(false);
+</script>

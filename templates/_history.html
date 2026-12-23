@@ -1,0 +1,142 @@
+<!--=================================================================
+  버전 이력 : 커밋 목록 / 커밋 내용(diff) / 예전 버전 workspace 로 꺼내기
+==================================================================-->
+<style>
+.htwo{display:grid;grid-template-columns:440px 1fr;gap:20px;align-items:start}
+.hfilter{display:flex;gap:8px;margin-bottom:12px}
+.hfilter select{flex:1;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:14px;background:#fff}
+.clist{max-height:720px;overflow:auto;margin:0 -8px;padding:0 8px}
+.ci{position:relative;padding:12px 14px 12px 36px;border-radius:12px;cursor:pointer;border:1px solid transparent}
+.ci:before{content:"";position:absolute;left:15px;top:0;bottom:0;width:2px;background:var(--line)}
+.ci:after{content:"";position:absolute;left:10px;top:18px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--green)}
+.ci.mg:after{border-color:var(--purple)}
+.ci:hover{background:var(--bg)}
+.ci.on{background:var(--green-l);border-color:#b7ebd2}
+.ci .m{font-weight:700;font-size:15px;line-height:1.4;word-break:break-all}
+.ci .i{margin-top:4px;font-size:12px;color:var(--gray);display:flex;gap:8px;align-items:center}
+.ci .i b{font-family:var(--mono);color:var(--ink2)}
+.dhead{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.dhead h3{font-size:20px;margin:0}
+.dmeta{margin-top:6px;color:var(--gray);font-size:14px}
+.dmeta b{font-family:var(--mono);color:var(--ink)}
+.dfiles{margin:16px 0;display:flex;flex-direction:column;gap:6px}
+.dfiles div{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:var(--bg);font-size:14px;font-weight:600}
+.dfiles div span{flex:1}
+.graph{font-family:var(--mono);font-size:13px;line-height:1.55;white-space:pre;overflow:auto;background:#0f1419;color:#e6e6e6;border-radius:12px;padding:16px;max-height:720px}
+.graph .h{color:#e3b341}
+.graph .r{color:#7ee787;font-weight:700}
+@media(max-width:1100px){.htwo{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <div class="ptitle">
+    <div>
+      <h2>🕘 버전 이력</h2>
+      <p>저장(commit)할 때마다 쌓인 버전 목록입니다. 버전을 누르면 무엇이 바뀌었는지 보이고, 예전 파일을 workspace 로 꺼낼 수 있어요.</p>
+    </div>
+    <div class="tabs" style="margin:0" id="hTabs">
+      <button class="on" data-tab="list">목록</button>
+      <button data-tab="graph">흐름 그래프</button>
+    </div>
+  </div>
+
+  <div class="htwo" id="hList">
+    <div class="card">
+      <div class="hfilter">
+        <select id="hFile"><option value="">모든 파일</option></select>
+      </div>
+      <div class="clist" id="hCommits"><div class="empty"><span class="spinner dk"></span></div></div>
+    </div>
+    <div class="card" id="hDetail">
+      <div class="empty"><b>왼쪽에서 버전을 선택하세요</b>초록 점 = 일반 저장 · 보라 점 = 브랜치를 합친(머지) 버전</div>
+    </div>
+  </div>
+
+  <div class="card" id="hGraph" style="display:none">
+    <h3>🌿 브랜치 / 머지 흐름 <span class="tag">git log --graph --all</span></h3>
+    <div class="graph" id="hGraphBody"></div>
+    <div class="help">* = 버전(커밋) · | / \ = 브랜치 줄기 · HEAD = 지금 내 위치 · origin/xxx = 원격 저장소 위치</div>
+  </div>
+</div>
+
+<script>
+/*===================================================================
+  버전 이력
+===================================================================*/
+var HIST = {
+    cur: null,
+
+    load: function(){
+        var me = this, v_file = $("#hFile").val();
+        $.getJSON("/api/log", { file:v_file })
+         .done(function(r){
+            $("#hCommits").html(r.logs.length ? r.logs.map(function(l){
+                return '<div class="ci' + (l.merge ? " mg" : "") + (me.cur === l.hash ? " on" : "") + '" data-hash="' + l.hash + '">'
+                     + '<div class="m">' + APP.esc(l.msg) + "</div>"
+                     + '<div class="i"><b>' + l.hash + "</b>" + APP.esc(l.author) + " · " + APP.esc(l.date)
+                     + (l.merge ? ' <span class="tag p">머지</span>' : "") + "</div></div>";
+            }).join("") : '<div class="empty"><b>버전이 없어요</b>3단 보드에서 파일을 local 로 끌어다 놓아 보세요.</div>');
+            $("#hGraphBody").html(me.graphHtml(r.graph));
+         })
+         .fail(function(x){ APP.err(x); });
+    },
+    fillFiles: function(s){
+        if (!s || !s.ready) return;
+        var cur = $("#hFile").val();
+        var files = s.files.filter(function(r){ return r.local || r.remote; }).map(function(r){ return r.file; });
+        $("#hFile").html('<option value="">모든 파일</option>' + files.map(function(f){
+            return '<option value="' + APP.esc(f) + '"' + (f === cur ? " selected" : "") + ">" + APP.esc(f) + "</option>";
+        }).join(""));
+    },
+    graphHtml: function(g){
+        return (g || "").split("\n").map(function(l){
+            return APP.esc(l)
+                .replace(/\b([0-9a-f]{7})\b/, '<span class="h">$1</span>')
+                .replace(/(\(.*?\))/, '<span class="r">$1</span>');
+        }).join("\n");
+    },
+
+    show: function(v_hash){
+        var me = this;
+        me.cur = v_hash;
+        $(".ci").removeClass("on").filter("[data-hash='" + v_hash + "']").addClass("on");
+        $("#hDetail").html('<div class="empty"><span class="spinner dk"></span></div>');
+        $.getJSON("/api/commit/" + v_hash)
+         .done(function(c){
+            if (!c.ok){ $("#hDetail").html('<div class="empty">' + APP.esc(c.msg) + "</div>"); return; }
+            var files = c.files.map(function(f){
+                return '<div><span>📄 ' + APP.esc(f) + '</span>'
+                     + '<button class="btn sm" data-restore="' + APP.esc(f) + '">⤺ 이 버전을 workspace 로 꺼내기</button></div>';
+            }).join("");
+            $("#hDetail").html(
+                  '<div class="dhead"><div><h3>' + APP.esc(c.msg) + '</h3>'
+                + '<div class="dmeta"><b>' + c.hash + "</b> · " + APP.esc(c.author) + " · " + APP.esc(c.date) + "</div></div></div>"
+                + '<div class="dfiles">' + (files || '<div><span>변경된 파일 없음</span></div>') + "</div>"
+                + '<pre class="code diff">' + APP.diffHtml(c.patch) + "</pre>"
+                + '<div class="help">초록(+) = 추가된 줄 · 빨강(-) = 삭제된 줄 · 꺼내기는 기록을 지우지 않는 안전한 되돌리기입니다. 꺼낸 파일을 다시 local 로 끌어다 놓으면 "되돌린 버전"이 새로 저장됩니다.</div>'
+            );
+         })
+         .fail(function(x){ APP.err(x); });
+    },
+
+    restore: function(file){
+        if (!confirm(this.cur + " 버전의 " + file + " 을 workspace 로 꺼낼까요?\n(workspace 의 기존 파일은 _bak_ 이름으로 백업됩니다)")) return;
+        APP.post("/api/restore", { hash:this.cur, file:file })
+           .done(function(r){ APP.toast(r.msg, r.ok ? "ok" : "err"); APP.state(false); })
+           .fail(function(x){ APP.err(x); });
+    }
+};
+
+$(document).on("click.page",  ".ci", function(){ HIST.show($(this).attr("data-hash")); });
+$(document).on("click.page",  "[data-restore]", function(){ HIST.restore($(this).attr("data-restore")); });
+$(document).on("change.page", "#hFile", function(){ HIST.load(); });
+$(document).on("state.page",  function(e, s){ HIST.fillFiles(s); HIST.load(); });
+$(document).on("click.page",  "#hTabs button", function(){
+    var t = $(this).data("tab");
+    $("#hTabs button").removeClass("on"); $(this).addClass("on");
+    $("#hList").toggle(t === "list"); $("#hGraph").toggle(t === "graph");
+});
+
+if (APP.st) HIST.fillFiles(APP.st);
+HIST.load();
+</script>

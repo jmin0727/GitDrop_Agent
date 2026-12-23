@@ -1,0 +1,702 @@
+[
+  {
+    "time": "2026-12-22 14:38:00",
+    "repo": "git_agent_dir",
+    "cmd": "git ls-remote --heads https://github.com/jmin0727/remote_repo",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:38:00",
+    "repo": "local_repo",
+    "cmd": "git init -b main",
+    "ok": true,
+    "msg": "Initialized empty Git repository in C:/IT/python_workspace/prj_agent_git/git_agent_dir/local_repo/.git/"
+  },
+  {
+    "time": "2026-12-22 14:38:00",
+    "repo": "local_repo",
+    "cmd": "git remote add origin https://github.com/jmin0727/remote_repo",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:38:00",
+    "repo": "local_repo",
+    "cmd": "git config user.name jmin0727",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:38:00",
+    "repo": "local_repo",
+    "cmd": "git config user.email 298960623+jmin0727@users.noreply.github.com",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:42:33",
+    "repo": "local_repo",
+    "cmd": "git remote set-url origin https://github.com/jmin0727/remote_repo",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:42:33",
+    "repo": "local_repo",
+    "cmd": "git ls-remote --heads origin",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:48:36",
+    "repo": "local_repo",
+    "cmd": "git add -- main_1",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:48:36",
+    "repo": "local_repo",
+    "cmd": "git commit -m 새 파일 추가",
+    "ok": true,
+    "msg": "[main (root-commit) a2f2b3c] 새 파일 추가\n 1 file changed, 1 insertion(+)\n create mode 100644 main_1"
+  },
+  {
+    "time": "2026-12-22 14:48:55",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n * [new branch]      main -> main"
+  },
+  {
+    "time": "2026-12-22 14:50:40",
+    "repo": "local_repo",
+    "cmd": "git add -- main_11",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 14:50:40",
+    "repo": "local_repo",
+    "cmd": "git commit -m 2nd file",
+    "ok": true,
+    "msg": "[main 63cdd7d] 2nd file\n 1 file changed, 1 insertion(+)\n create mode 100644 main_11"
+  },
+  {
+    "time": "2026-12-22 14:50:41",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   a2f2b3c..63cdd7d  main -> main"
+  },
+  {
+    "time": "2026-12-22 14:52:26",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 14:57:01",
+    "repo": "local_repo",
+    "cmd": "git switch -c branch1",
+    "ok": true,
+    "msg": "Switched to a new branch 'branch1'"
+  },
+  {
+    "time": "2026-12-22 15:01:10",
+    "repo": "local_repo",
+    "cmd": "git add -- test/main_2",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 15:01:10",
+    "repo": "local_repo",
+    "cmd": "git commit -m test 폴더를 branch1에만 커밋",
+    "ok": true,
+    "msg": "[branch1 edaca0d] test 폴더를 branch1에만 커밋\n 1 file changed, 1 insertion(+)\n create mode 100644 test/main_2"
+  },
+  {
+    "time": "2026-12-22 15:01:33",
+    "repo": "local_repo",
+    "cmd": "git switch main",
+    "ok": true,
+    "msg": "Switched to branch 'main'"
+  },
+  {
+    "time": "2026-12-22 15:01:36",
+    "repo": "local_repo",
+    "cmd": "git switch branch1",
+    "ok": true,
+    "msg": "Switched to branch 'branch1'"
+  },
+  {
+    "time": "2026-12-22 15:07:46",
+    "repo": "local_repo",
+    "cmd": "git push -u origin branch1",
+    "ok": true,
+    "msg": "remote: \nremote: Create a pull request for 'branch1' on GitHub by visiting:        \nremote:      https://github.com/jmin0727/remote_repo/pull/new/branch1        \nremote: \nTo https://github.com/jmin0727/remote_repo\n * [new branch]      branch1 -> branch1"
+  },
+  {
+    "time": "2026-12-22 15:09:26",
+    "repo": "local_repo",
+    "cmd": "git switch main",
+    "ok": true,
+    "msg": "Switched to branch 'main'"
+  },
+  {
+    "time": "2026-12-22 15:09:26",
+    "repo": "local_repo",
+    "cmd": "git merge --no-edit branch1",
+    "ok": true,
+    "msg": "Updating 1d2fc72..edaca0d\nFast-forward\n test/main_2 | 1 +\n 1 file changed, 1 insertion(+)\n create mode 100644 test/main_2"
+  },
+  {
+    "time": "2026-12-22 15:32:45",
+    "repo": "local_repo",
+    "cmd": "git switch branch1",
+    "ok": true,
+    "msg": "Switched to branch 'branch1'"
+  },
+  {
+    "time": "2026-12-22 15:33:00",
+    "repo": "local_repo",
+    "cmd": "git switch main",
+    "ok": true,
+    "msg": "Switched to branch 'main'"
+  },
+  {
+    "time": "2026-12-22 15:42:33",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   1d2fc72..edaca0d  main -> main"
+  },
+  {
+    "time": "2026-12-22 16:05:20",
+    "repo": "git_agent_dir",
+    "cmd": "git clone https://github.com/jmin0727/remote_repo C:\\IT\\python_workspace\\prj_agent_git\\git_agent_dir\\teammate_repo",
+    "ok": true,
+    "msg": "Cloning into 'C:\\IT\\python_workspace\\prj_agent_git\\git_agent_dir\\teammate_repo'..."
+  },
+  {
+    "time": "2026-12-22 16:05:20",
+    "repo": "teammate_repo",
+    "cmd": "git config user.name teammate",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:05:21",
+    "repo": "teammate_repo",
+    "cmd": "git config user.email teammate@example.com",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:05:21",
+    "repo": "teammate_repo",
+    "cmd": "git remote set-url origin https://github.com/jmin0727/remote_repo",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:05:21",
+    "repo": "teammate_repo",
+    "cmd": "git fetch origin",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:05:21",
+    "repo": "teammate_repo",
+    "cmd": "git switch main",
+    "ok": true,
+    "msg": "Already on 'main'"
+  },
+  {
+    "time": "2026-12-22 16:05:21",
+    "repo": "teammate_repo",
+    "cmd": "git reset --hard origin/main",
+    "ok": true,
+    "msg": "HEAD is now at edaca0d test 폴더를 branch1에만 커밋"
+  },
+  {
+    "time": "2026-12-22 16:05:21",
+    "repo": "teammate_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:05:21",
+    "repo": "teammate_repo",
+    "cmd": "git commit -m 팀원 : README.md 수정",
+    "ok": true,
+    "msg": "[main c417fde] 팀원 : README.md 수정\n 1 file changed, 1 insertion(+)"
+  },
+  {
+    "time": "2026-12-22 16:05:23",
+    "repo": "teammate_repo",
+    "cmd": "git push origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   edaca0d..c417fde  main -> main"
+  },
+  {
+    "time": "2026-12-22 16:07:37",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:07:37",
+    "repo": "local_repo",
+    "cmd": "git commit -m 1시간 전에 받은 거 로컬에서 수정(2222 추가)",
+    "ok": true,
+    "msg": "[main ac58497] 1시간 전에 받은 거 로컬에서 수정(2222 추가)\n 1 file changed, 1 insertion(+)"
+  },
+  {
+    "time": "2026-12-22 16:07:40",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": false,
+    "msg": "To https://github.com/jmin0727/remote_repo\n ! [rejected]        main -> main (non-fast-forward)\nerror: failed to push some refs to 'https://github.com/jmin0727/remote_repo'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integ"
+  },
+  {
+    "time": "2026-12-22 16:08:16",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": false,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 16:10:33",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:10:38",
+    "repo": "local_repo",
+    "cmd": "git commit --no-edit",
+    "ok": true,
+    "msg": "[main 18d1611] Merge branch 'main' of https://github.com/jmin0727/remote_repo"
+  },
+  {
+    "time": "2026-12-22 16:10:49",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   c417fde..18d1611  main -> main"
+  },
+  {
+    "time": "2026-12-22 16:26:54",
+    "repo": "teammate_repo",
+    "cmd": "git remote set-url origin https://github.com/jmin0727/remote_repo",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:26:55",
+    "repo": "teammate_repo",
+    "cmd": "git fetch origin",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n   c417fde..18d1611  main       -> origin/main"
+  },
+  {
+    "time": "2026-12-22 16:26:55",
+    "repo": "teammate_repo",
+    "cmd": "git switch main",
+    "ok": true,
+    "msg": "Already on 'main'"
+  },
+  {
+    "time": "2026-12-22 16:26:55",
+    "repo": "teammate_repo",
+    "cmd": "git reset --hard origin/main",
+    "ok": true,
+    "msg": "HEAD is now at 18d1611 Merge branch 'main' of https://github.com/jmin0727/remote_repo"
+  },
+  {
+    "time": "2026-12-22 16:26:55",
+    "repo": "teammate_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:26:55",
+    "repo": "teammate_repo",
+    "cmd": "git commit -m 팀원 : README.md 수정",
+    "ok": true,
+    "msg": "[main d6cf252] 팀원 : README.md 수정\n 1 file changed, 2 insertions(+), 1 deletion(-)"
+  },
+  {
+    "time": "2026-12-22 16:26:56",
+    "repo": "teammate_repo",
+    "cmd": "git push origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   18d1611..d6cf252  main -> main"
+  },
+  {
+    "time": "2026-12-22 16:32:41",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:32:41",
+    "repo": "local_repo",
+    "cmd": "git commit -m 3번작업(로컬)",
+    "ok": true,
+    "msg": "[main 68216f9] 3번작업(로컬)\n 1 file changed, 2 insertions(+), 1 deletion(-)"
+  },
+  {
+    "time": "2026-12-22 16:32:50",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": false,
+    "msg": "To https://github.com/jmin0727/remote_repo\n ! [rejected]        main -> main (non-fast-forward)\nerror: failed to push some refs to 'https://github.com/jmin0727/remote_repo'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integ"
+  },
+  {
+    "time": "2026-12-22 16:33:16",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": false,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 16:34:32",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:34:52",
+    "repo": "local_repo",
+    "cmd": "git merge --abort",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:35:17",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": false,
+    "msg": "To https://github.com/jmin0727/remote_repo\n ! [rejected]        main -> main (non-fast-forward)\nerror: failed to push some refs to 'https://github.com/jmin0727/remote_repo'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integ"
+  },
+  {
+    "time": "2026-12-22 16:35:18",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": false,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 16:35:50",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:35:51",
+    "repo": "local_repo",
+    "cmd": "git commit --no-edit",
+    "ok": true,
+    "msg": "[main aeaff45] Merge branch 'main' of https://github.com/jmin0727/remote_repo"
+  },
+  {
+    "time": "2026-12-22 16:36:08",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   d6cf252..aeaff45  main -> main"
+  },
+  {
+    "time": "2026-12-22 16:36:16",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "Everything up-to-date"
+  },
+  {
+    "time": "2026-12-22 16:37:32",
+    "repo": "teammate_repo",
+    "cmd": "git remote set-url origin https://github.com/jmin0727/remote_repo",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:37:33",
+    "repo": "teammate_repo",
+    "cmd": "git fetch origin",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n   d6cf252..aeaff45  main       -> origin/main"
+  },
+  {
+    "time": "2026-12-22 16:37:33",
+    "repo": "teammate_repo",
+    "cmd": "git switch main",
+    "ok": true,
+    "msg": "Already on 'main'"
+  },
+  {
+    "time": "2026-12-22 16:37:33",
+    "repo": "teammate_repo",
+    "cmd": "git reset --hard origin/main",
+    "ok": true,
+    "msg": "HEAD is now at aeaff45 Merge branch 'main' of https://github.com/jmin0727/remote_repo"
+  },
+  {
+    "time": "2026-12-22 16:37:33",
+    "repo": "teammate_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:37:33",
+    "repo": "teammate_repo",
+    "cmd": "git commit -m 팀원 : README.md 수정",
+    "ok": true,
+    "msg": "[main cab7bc8] 팀원 : README.md 수정\n 1 file changed, 5 insertions(+), 1 deletion(-)"
+  },
+  {
+    "time": "2026-12-22 16:37:35",
+    "repo": "teammate_repo",
+    "cmd": "git push origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   aeaff45..cab7bc8  main -> main"
+  },
+  {
+    "time": "2026-12-22 16:38:56",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:38:56",
+    "repo": "local_repo",
+    "cmd": "git commit -m 충돌 해결 후 4번작업(로컬)",
+    "ok": true,
+    "msg": "[main 263a4dd] 충돌 해결 후 4번작업(로컬)\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+  },
+  {
+    "time": "2026-12-22 16:38:59",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": false,
+    "msg": "To https://github.com/jmin0727/remote_repo\n ! [rejected]        main -> main (non-fast-forward)\nerror: failed to push some refs to 'https://github.com/jmin0727/remote_repo'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integ"
+  },
+  {
+    "time": "2026-12-22 16:39:11",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": false,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 16:39:28",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:39:29",
+    "repo": "local_repo",
+    "cmd": "git commit --no-edit",
+    "ok": true,
+    "msg": "[main fd82e43] Merge branch 'main' of https://github.com/jmin0727/remote_repo"
+  },
+  {
+    "time": "2026-12-22 16:39:32",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   cab7bc8..fd82e43  main -> main"
+  },
+  {
+    "time": "2026-12-22 16:49:53",
+    "repo": "local_repo",
+    "cmd": "git add -- README.md",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 16:49:53",
+    "repo": "local_repo",
+    "cmd": "git commit -m README.md를 Git 실습 기록 문서로 전면 개편",
+    "ok": true,
+    "msg": "[main a060e72] README.md를 Git 실습 기록 문서로 전면 개편\n 1 file changed, 53 insertions(+), 9 deletions(-)"
+  },
+  {
+    "time": "2026-12-22 16:49:55",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   fd82e43..a060e72  main -> main"
+  },
+  {
+    "time": "2026-12-22 17:08:11",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 17:08:52",
+    "repo": "local_repo",
+    "cmd": "git add -- LKH",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 17:08:52",
+    "repo": "local_repo",
+    "cmd": "git commit -m LKH 파일에 텍스트 내용 추가",
+    "ok": true,
+    "msg": "[main 214d604] LKH 파일에 텍스트 내용 추가\n 1 file changed, 3 insertions(+)"
+  },
+  {
+    "time": "2026-12-22 17:08:54",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   3d7f157..214d604  main -> main"
+  },
+  {
+    "time": "2026-12-22 17:11:03",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 17:40:20",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 18:04:26",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": false,
+    "msg": "To https://github.com/jmin0727/remote_repo\n ! [rejected]        main -> main (non-fast-forward)\nerror: failed to push some refs to 'https://github.com/jmin0727/remote_repo'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart. If you want to integ"
+  },
+  {
+    "time": "2026-12-22 18:04:32",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-22 18:05:40",
+    "repo": "local_repo",
+    "cmd": "git add -- LKH",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-22 18:05:40",
+    "repo": "local_repo",
+    "cmd": "git commit -m 새 파일 추가: 초안 작성",
+    "ok": true,
+    "msg": "[main 18e082c] 새 파일 추가: 초안 작성\n 1 file changed, 15 insertions(+)\n create mode 100644 LKH"
+  },
+  {
+    "time": "2026-12-22 18:05:44",
+    "repo": "local_repo",
+    "cmd": "git push -u origin main",
+    "ok": true,
+    "msg": "To https://github.com/jmin0727/remote_repo\n   ff8db3e..18e082c  main -> main"
+  },
+  {
+    "time": "2026-12-22 18:06:46",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-23 14:27:16",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-23 14:28:01",
+    "repo": "local_repo",
+    "cmd": "git pull --no-rebase --no-edit origin main",
+    "ok": true,
+    "msg": "From https://github.com/jmin0727/remote_repo\n * branch            main       -> FETCH_HEAD"
+  },
+  {
+    "time": "2026-12-23 15:50:20",
+    "repo": "git_agent_dir",
+    "cmd": "git ls-remote --heads https://github.com/jmin0727/GitDrop_Agent",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-23 15:50:20",
+    "repo": "local_repo",
+    "cmd": "git init -b main",
+    "ok": true,
+    "msg": "Initialized empty Git repository in C:/IT/python_workspace/prj_agent_git/git_agent_dir/local_repo/.git/"
+  },
+  {
+    "time": "2026-12-23 15:50:20",
+    "repo": "local_repo",
+    "cmd": "git remote add origin https://github.com/jmin0727/GitDrop_Agent",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-23 15:50:20",
+    "repo": "local_repo",
+    "cmd": "git config user.name jmin0727",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-23 15:50:20",
+    "repo": "local_repo",
+    "cmd": "git config user.email 298960623+jmin0727@users.noreply.github.com",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-23 15:50:36",
+    "repo": "local_repo",
+    "cmd": "git remote set-url origin https://github.com/jmin0727/GitDrop_Agent",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-23 15:50:36",
+    "repo": "local_repo",
+    "cmd": "git ls-remote --heads origin",
+    "ok": true,
+    "msg": ""
+  },
+  {
+    "time": "2026-12-23 15:50:39",
+    "repo": "local_repo",
+    "cmd": "git ls-remote --heads origin",
+    "ok": true,
+    "msg": ""
+  }
+]

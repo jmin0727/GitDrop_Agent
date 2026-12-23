@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitDrop · 드래그로 하는 Git 에이전트</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<style>
+/*===================================================================
+  공통 디자인 토큰
+===================================================================*/
+:root{
+  --green:#00c471; --green-d:#00a861; --green-l:#e6f9f0;
+  --ink:#1b1c1d; --ink2:#3e4042; --gray:#858a8d; --gray2:#abb0b5;
+  --line:#e4e4e4; --bg:#f8f9fa;
+  --blue:#1a56c4; --blue-l:#eaf2ff; --red:#e5503c; --red-l:#fdecea; --orange:#ff8a00; --orange-l:#fff4e5;
+  --purple:#6b3fa0; --purple-l:#f3ecfb;
+  --radius:12px; --shadow:0 4px 16px rgba(0,0,0,.08);
+  --mono:'D2Coding',Consolas,'Courier New',monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:Pretendard,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+.wrap{max-width:1720px;margin:0 auto;padding:0 40px}
+
+/*------------------ 상단 로딩바 ------------------*/
+#topbar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--green);z-index:999;transition:width .3s}
+
+/*------------------ 헤더 ------------------*/
+.gnb{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line)}
+.gnb .wrap{display:flex;align-items:center;height:76px;gap:24px}
+.logo{display:flex;align-items:center;gap:8px;font-size:26px;font-weight:800;letter-spacing:-1px;color:var(--green)}
+.logo svg{width:34px;height:34px}
+.logo b{color:#0a7a4a}
+.nav{flex:1;display:flex;justify-content:center;gap:34px}
+.nav a{position:relative;display:flex;align-items:center;gap:7px;font-size:17px;font-weight:700;color:var(--ink2);padding:8px 2px}
+.nav a .ico{font-size:20px}
+.nav a.on{color:var(--green)}
+.nav a.on:after{content:"";position:absolute;left:0;right:0;bottom:-19px;height:3px;background:var(--green);border-radius:2px}
+.nav a .dot{display:none;position:absolute;top:4px;right:-10px;width:9px;height:9px;border-radius:50%;background:var(--red)}
+.nav a .dot.show{display:block}
+.gnb-right{display:flex;align-items:center;gap:10px}
+.bpill{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:20px;background:var(--bg);border:1px solid var(--line);font-weight:700;font-size:15px}
+.bpill i{font-style:normal;color:var(--gray);font-weight:500;font-size:13px}
+.sync{display:flex;gap:6px}
+.sync span{display:flex;align-items:center;gap:3px;height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:700;background:var(--bg);color:var(--gray)}
+.sync span.up.on{background:var(--blue-l);color:var(--blue)}
+.sync span.down.on{background:var(--orange-l);color:var(--orange)}
+.round{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+.round:hover{background:var(--bg)}
+.round.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/*------------------ 병합 진행 배너 ------------------*/
+.mbar{display:none;background:var(--red);color:#fff;font-weight:700;font-size:15px}
+.mbar.show{display:block}
+.mbar .wrap{display:flex;align-items:center;justify-content:space-between;height:46px}
+.mbar a{background:#fff;color:var(--red);padding:6px 14px;border-radius:8px;font-size:14px}
+
+/*------------------ 본문 ------------------*/
+main{min-height:calc(100vh - 76px);padding-bottom:80px;transition:opacity .15s}
+main.loading{opacity:.4}
+.ptitle{display:flex;align-items:flex-end;justify-content:space-between;margin:34px 0 20px;gap:20px}
+.ptitle h2{margin:0;font-size:28px;letter-spacing:-.5px}
+.ptitle p{margin:6px 0 0;color:var(--gray);font-size:15px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
+.card h3{margin:0 0 14px;font-size:18px;display:flex;align-items:center;gap:8px}
+.empty{padding:50px 20px;text-align:center;color:var(--gray)}
+.empty b{display:block;font-size:18px;color:var(--ink2);margin-bottom:6px}
+
+/*------------------ 버튼 / 태그 ------------------*/
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:14px;white-space:nowrap}
+.btn:hover{background:var(--bg)}
+.btn.g{background:var(--green);border-color:var(--green);color:#fff}
+.btn.g:hover{background:var(--green-d)}
+.btn.b{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.r{background:#fff;border-color:var(--red);color:var(--red)}
+.btn.r:hover{background:var(--red-l)}
+.btn.p{background:var(--purple);border-color:var(--purple);color:#fff}
+.btn.sm{height:32px;padding:0 11px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:700;background:var(--bg);color:var(--gray);white-space:nowrap}
+.tag.new{background:var(--blue-l);color:var(--blue)}
+.tag.mod{background:var(--orange-l);color:var(--orange)}
+.tag.cf{background:var(--red-l);color:var(--red)}
+.tag.g{background:var(--green-l);color:var(--green-d)}
+.tag.p{background:var(--purple-l);color:var(--purple)}
+
+/*------------------ 코드 / diff ------------------*/
+.code{margin:0;font-family:var(--mono);font-size:13px;line-height:1.6;white-space:pre;overflow:auto;background:#0f1419;color:#e6e6e6;border-radius:10px;padding:14px 16px;max-height:520px}
+.diff .add{color:#7ee787;background:rgba(46,160,67,.15);display:block}
+.diff .del{color:#ffa198;background:rgba(248,81,73,.15);display:block}
+.diff .hunk{color:#79c0ff;display:block}
+.diff .meta{color:#8b949e;display:block}
+.cmd{font-family:var(--mono);font-size:13px}
+
+/*------------------ 모달 ------------------*/
+.dim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center;padding:30px}
+.dim.show{display:flex}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:980px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal .mb{padding:28px 30px}
+.modal h3{margin:0;font-size:22px}
+.modal .sub{margin-top:6px;color:var(--gray);font-size:14px}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:22px}
+.mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.form-row{margin-top:16px}
+.form-row label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.form-row input,.form-row textarea,.form-row select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:15px;outline:none}
+.form-row input:focus,.form-row textarea:focus{border-color:var(--green)}
+.form-row textarea{min-height:360px;font-family:var(--mono);font-size:13px;line-height:1.6;resize:vertical}
+.help{margin-top:6px;font-size:13px;color:var(--gray)}
+.tabs{display:flex;gap:6px;margin-top:16px}
+.tabs button{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:13px;color:var(--gray)}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.res-msg{white-space:pre-wrap;line-height:1.7;font-size:15px;background:var(--bg);border-radius:12px;padding:16px 18px;margin-top:16px}
+.res-msg.err{background:var(--red-l);color:#9b2a1c}
+.flow{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700}
+.flow .t{padding:6px 12px;border-radius:8px;background:var(--bg)}
+.md{line-height:1.75;font-size:15px}
+.md p{margin:6px 0}
+.md code{background:var(--bg);padding:1px 6px;border-radius:5px;font-family:var(--mono);font-size:13px}
+.tlog{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tlog div{padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlog div:last-child{border-bottom:0}
+.tlog div.e{color:var(--red)}
+
+/*------------------ 토스트 ------------------*/
+#toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:8px;align-items:center}
+#toast div{background:var(--ink);color:#fff;padding:13px 22px;border-radius:12px;font-size:15px;font-weight:600;box-shadow:var(--shadow);max-width:720px;white-space:pre-wrap}
+#toast div.ok{background:var(--green-d)}
+#toast div.err{background:var(--red)}
+
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+.spinner.dk{border-color:rgba(0,0,0,.15);border-top-color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+
+<!--=================== 헤더 ===================-->
+<header class="gnb">
+  <div class="wrap">
+    <a class="logo" href="?page=board" data-page="board">
+      <svg viewBox="0 0 40 40"><circle cx="10" cy="10" r="5" fill="#00c471"/><circle cx="10" cy="30" r="5" fill="#00c471"/><circle cx="30" cy="20" r="5" fill="#1a56c4"/><path d="M10 15v10M10 20c0-4 6-0 15 0" stroke="#0a7a4a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+      <span>Git<b>Drop</b></span>
+    </a>
+
+    <nav class="nav">
+      <a href="?page=board"    data-page="board"><span class="ico">🗂️</span>3단 보드</a>
+      <a href="?page=history"  data-page="history"><span class="ico">🕘</span>버전 이력</a>
+      <a href="?page=branch"   data-page="branch"><span class="ico">🌿</span>브랜치 · 머지</a>
+      <a href="?page=conflict" data-page="conflict"><span class="ico">⚔️</span>충돌 해결<i class="dot" id="cfDot"></i></a>
+      <a href="?page=agent"    data-page="agent"><span class="ico">🤖</span>AI 에이전트</a>
+      <a href="?page=settings" data-page="settings"><span class="ico">⚙️</span>설정</a>
+    </nav>
+
+    <div class="gnb-right">
+      <div class="bpill" title="현재 브랜치">🌿 <span id="hBranch">-</span></div>
+      <div class="sync">
+        <span class="up"   id="hAhead"  title="원격에 아직 안 올린 내 커밋 수 (push 필요)">↑ 0</span>
+        <span class="down" id="hBehind" title="아직 안 받은 원격 커밋 수 (pull 필요)">↓ 0</span>
+      </div>
+      <button class="round" id="hRefresh" title="새로고침 (원격 상태 확인)" onclick="APP.refresh()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!--=================== 병합(충돌) 진행 배너 ===================-->
+<div class="mbar" id="mbar">
+  <div class="wrap">
+    <span>⚠️ 충돌 해결 중입니다 — <span id="mbarFiles"></span></span>
+    <a href="?page=conflict" data-page="conflict">충돌 해결하러 가기 →</a>
+  </div>
+</div>
+
+<!--=================== 본문 (ajax 로 교체) ===================-->
+<main id="app"></main>
+
+<!--=================== 파일 보기 / 편집 모달 ===================-->
+<div class="dim" id="fileModal">
+  <div class="modal">
+    <div class="mb">
+      <div class="mhead">
+        <div>
+          <h3 id="fmTitle">파일</h3>
+          <div class="sub" id="fmSub"></div>
+        </div>
+        <button class="btn sm" onclick="APP.closeModal('#fileModal')">닫기</button>
+      </div>
+      <div class="form-row" id="fmNameRow" style="display:none">
+        <label>파일 이름 (workspace 기준)</label>
+        <input type="text" id="fmName" placeholder="예) hello.py, docs/readme.md">
+      </div>
+      <div class="tabs" id="fmTabs">
+        <button class="on" data-tab="text">내용</button>
+        <button data-tab="diff">local 과 비교</button>
+      </div>
+      <div class="form-row" id="fmTextRow"><textarea id="fmText" spellcheck="false"></textarea></div>
+      <pre class="code diff" id="fmDiff" style="display:none;margin-top:16px"></pre>
+      <div class="acts" id="fmActs"></div>
+    </div>
+  </div>
+</div>
+
+<!--=================== 커밋 메시지 모달 (workspace → local/remote) ===================-->
+<div class="dim" id="commitModal">
+  <div class="modal" style="max-width:760px">
+    <div class="mb">
+      <div class="mhead">
+        <div>
+          <h3>버전 저장 (commit)</h3>
+          <div class="sub">이번 버전에 어떤 변경을 했는지 짧게 적어 두면, 나중에 이력에서 찾기 쉬워요.</div>
+        </div>
+        <button class="btn sm" onclick="APP.closeModal('#commitModal')">닫기</button>
+      </div>
+      <div class="flow" id="cmFlow"></div>
+      <div class="form-row">
+        <label>파일</label>
+        <div id="cmFiles" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="form-row">
+        <label style="display:flex;justify-content:space-between;align-items:center">커밋 메시지
+          <button class="btn sm p" id="cmAi" onclick="APP.aiCommitMsg()">✨ AI 메시지 제안</button></label>
+        <input type="text" id="cmMsg" placeholder="비워두면 자동 작성 : [agent] 파일명 수정 (시각)">
+      </div>
+      <div class="form-row">
+        <label>변경 내용 미리보기 (workspace ↔ local)</label>
+        <pre class="code diff" id="cmDiff" style="max-height:280px"></pre>
+      </div>
+      <div class="acts">
+        <button class="btn" onclick="APP.closeModal('#commitModal')">취소</button>
+        <button class="btn g" id="cmGo" onclick="APP.commitGo()">저장하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!--=================== 드래그 결과 모달 (실패 시) ===================-->
+<div class="dim" id="resModal">
+  <div class="modal" style="max-width:820px">
+    <div class="mb">
+      <div class="mhead">
+        <div>
+          <h3 id="rmTitle">작업 결과</h3>
+          <div class="sub" id="rmSub"></div>
+        </div>
+        <button class="btn sm" onclick="APP.closeModal('#resModal')">닫기</button>
+      </div>
+      <div class="res-msg" id="rmMsg"></div>
+      <div id="rmAgent"></div>
+      <div class="acts" id="rmActs"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/*===================================================================
+  공통 스크립트
+===================================================================*/
+var TIER_NAME = { workspace:"workspace (작업 폴더)", local:"local (로컬 저장소)", remote:"remote (원격 저장소)" };
+var DRAG_INFO = {
+    "workspace>local"  : "add + commit : 버전으로 저장",
+    "local>remote"     : "push : 원격에 올리기",
+    "remote>local"     : "pull : 원격 최신 내용 가져오기",
+    "local>workspace"  : "파일 꺼내오기 (다르면 백업 후 덮어쓰기)",
+    "workspace>remote" : "commit + push : 한 번에 올리기",
+    "remote>workspace" : "pull + 꺼내오기"
+};
+
+var APP = {
+    page   : null,
+    st     : null,          // 최근 /api/state 결과
+    pending: null,          // 커밋 모달 대기중인 드래그
+    lastDrag: null,         // 실패한 드래그 (에이전트 해결용)
+
+    //-------------------------------------------------------------
+    // 페이지 이동 (ajax 로 본문만 교체 + 주소창 변경)
+    //-------------------------------------------------------------
+    go: function(page, push){
+        if (push === undefined) push = true;
+        var me = this;
+        $(document).off(".page");            // 이전 페이지가 등록한 이벤트 제거
+        $("#topbar").css("width","60%");
+        $("#app").addClass("loading");
+        $.ajax({ url:"/page/" + page, type:"GET", dataType:"html" })
+         .done(function(html){
+            me.page = page;
+            $("#app").html(html);
+            $(".nav a").removeClass("on").filter("[data-page='" + page + "']").addClass("on");
+            if (push) history.pushState({page:page}, "", "?page=" + page);
+            window.scrollTo(0,0);
+         })
+         .fail(function(){ me.toast("페이지를 불러오지 못했습니다.", "err"); })
+         .always(function(){
+            $("#app").removeClass("loading");
+            $("#topbar").css("width","100%");
+            setTimeout(function(){ $("#topbar").css({width:0}); }, 300);
+         });
+    },
+
+    //-------------------------------------------------------------
+    // 3단 상태 조회 → 헤더 갱신 → 페이지에 "state" 이벤트 전달
+    //-------------------------------------------------------------
+    state: function(fetch){
+        var me = this;
+        return $.getJSON("/api/state", { fetch: fetch === false ? 0 : 1 })
+         .done(function(s){
+            me.st = s;
+            if (!s.ready){ me.toast(s.msg, "err"); return; }
+            $("#hBranch").text(s.sync.branch || "-");
+            $("#hAhead").text("↑ " + (s.sync.ahead == null ? "-" : s.sync.ahead)).toggleClass("on", s.sync.ahead > 0);
+            $("#hBehind").text("↓ " + (s.sync.behind == null ? "-" : s.sync.behind)).toggleClass("on", s.sync.behind > 0);
+            $("#mbar").toggleClass("show", s.merging);
+            $("#mbarFiles").text(s.conflicts.length ? "충돌 파일 : " + s.conflicts.join(", ") : "모든 충돌 해결됨 → [병합 마무리] 필요");
+            $("#cfDot").toggleClass("show", s.merging);
+            $(document).trigger("state", [s]);
+         })
+         .fail(function(x){ me.err(x, "상태를 불러오지 못했습니다."); });
+    },
+    refresh: function(){
+        $("#hRefresh").addClass("spin");
+        this.state(true).always(function(){ $("#hRefresh").removeClass("spin"); });
+    },
+
+    //-------------------------------------------------------------
+    toast: function(msg, type){
+        var $t = $("<div>").addClass(type || "").text(msg);
+        $("#toast").append($t);
+        setTimeout(function(){ $t.fadeOut(300, function(){ $t.remove(); }); }, 3200);
+    },
+    err: function(xhr, def){
+        var m = (xhr && xhr.responseJSON && xhr.responseJSON.msg) || def || "요청 처리 중 오류가 발생했습니다.";
+        APP.toast(m, "err");
+    },
+    esc: function(s){ return $("<div>").text(s == null ? "" : String(s)).html(); },
+    md : function(s){ return DOMPurify.sanitize(marked.parse(s || "")); },
+    post: function(url, data){
+        return $.ajax({ url:url, type:"POST", contentType:"application/json", data:JSON.stringify(data || {}), dataType:"json" });
+    },
+    openModal : function(sel){ $(sel).addClass("show"); },
+    closeModal: function(sel){ $(sel).removeClass("show"); },
+
+    //-------------------------------------------------------------
+    // diff 텍스트 → 색상 HTML (+ 추가 / - 삭제 / @@ 위치)
+    //-------------------------------------------------------------
+    diffHtml: function(text){
+        if (!text) return '<span class="meta">(차이 없음)</span>';
+        return text.split("\n").map(function(l){
+            var c = "";
+            if      (/^(\+\+\+|---|diff |index |new file|deleted file)/.test(l)) c = "meta";
+            else if (l.charAt(0) === "+") c = "add";
+            else if (l.charAt(0) === "-") c = "del";
+            else if (l.indexOf("@@") === 0) c = "hunk";
+            return c ? '<span class="' + c + '">' + APP.esc(l) + "</span>" : APP.esc(l) + "\n";
+        }).join("");
+    },
+
+    //-------------------------------------------------------------
+    // 파일 보기 / 편집 (workspace 만 편집 가능)
+    //-------------------------------------------------------------
+    openFile: function(tier, file){
+        var me = this;
+        $.getJSON("/api/file", { tier:tier, file:file })
+         .done(function(r){
+            var edit = tier === "workspace";
+            $("#fmTitle").text(file);
+            $("#fmSub").text(TIER_NAME[tier] + (edit ? " · 여기서 고치고 저장한 뒤 local 로 드래그하면 버전이 저장됩니다." : " · 보기 전용"));
+            $("#fmNameRow").hide();
+            $("#fmText").val(r.text).prop("readonly", !edit);
+            $("#fmTabs").toggle(edit && !!r.diff);
+            $("#fmDiff").html(me.diffHtml(r.diff));
+            me.fileTab("text");
+            me.curFile = file;
+            var acts = '<button class="btn" onclick="APP.closeModal(\'#fileModal\')">닫기</button>';
+            if (edit){
+                acts = '<button class="btn r" onclick="APP.deleteFile(APP.curFile)">workspace 에서 삭제</button>'
+                     + '<span style="flex:1"></span>' + acts
+                     + '<button class="btn g" onclick="APP.saveFile(APP.curFile)">저장</button>';
+            }
+            $("#fmActs").html(acts);
+            me.openModal("#fileModal");
+         })
+         .fail(function(x){ me.err(x, "파일을 열 수 없습니다."); });
+    },
+    newFile: function(){
+        $("#fmTitle").text("새 파일 만들기");
+        $("#fmSub").text("workspace 에 새 파일을 만듭니다.");
+        $("#fmNameRow").show(); $("#fmName").val("");
+        $("#fmText").val("").prop("readonly", false);
+        $("#fmTabs").hide(); this.fileTab("text");
+        $("#fmActs").html('<button class="btn" onclick="APP.closeModal(\'#fileModal\')">취소</button><button class="btn g" onclick="APP.saveFile()">만들기</button>');
+        this.openModal("#fileModal");
+        setTimeout(function(){ $("#fmName").focus(); }, 50);
+    },
+    fileTab: function(tab){
+        $("#fmTabs button").removeClass("on").filter("[data-tab='" + tab + "']").addClass("on");
+        $("#fmTextRow").toggle(tab === "text");
+        $("#fmDiff").toggle(tab === "diff");
+    },
+    saveFile: function(file){
+        var me = this;
+        file = file || $.trim($("#fmName").val());
+        if (!file){ me.toast("파일 이름을 입력하세요.", "err"); return; }
+        me.post("/api/file/save", { file:file, text:$("#fmText").val() })
+          .done(function(r){ me.toast(r.msg, "ok"); me.closeModal("#fileModal"); me.state(false); })
+          .fail(function(x){ me.err(x); });
+    },
+    deleteFile: function(file){
+        var me = this;
+        if (!confirm("workspace 의 " + file + " 을 삭제할까요?\n(local / remote 저장소의 기록은 그대로 남습니다)")) return;
+        me.post("/api/file/delete", { file:file })
+          .done(function(r){ me.toast(r.msg, "ok"); me.closeModal("#fileModal"); me.state(false); })
+          .fail(function(x){ me.err(x); });
+    },
+
+    //-------------------------------------------------------------
+    // 드래그 앤 드롭 → git 명령
+    //   workspace 에서 출발하면 커밋 메시지 모달을 먼저 띄움
+    //-------------------------------------------------------------
+    drag: function(src, dst, files){
+        var me = this, key = src + ">" + dst;
+        if (!DRAG_INFO[key]) { me.toast("지원하지 않는 방향입니다.", "err"); return; }
+        //------ push / pull 은 파일 선택 없이도 가능 (커밋된 버전 전체가 오고 감)
+        if ((src === "workspace" || key === "local>workspace") && !files.length){ me.toast(TIER_NAME[src] + " 에서 파일을 먼저 체크하세요.", "err"); return; }
+
+        if (src === "workspace"){
+            me.pending = { src:src, dst:dst, files:files };
+            $("#cmFlow").html('<span class="t">' + TIER_NAME[src] + '</span> → <span class="t">' + TIER_NAME[dst] + '</span><span class="tag g">' + DRAG_INFO[key] + '</span>');
+            $("#cmFiles").html(files.map(function(f){ return '<span class="tag">' + me.esc(f) + '</span>'; }).join(""));
+            $("#cmMsg").val("");
+            $("#cmDiff").html('<span class="spinner"></span>');
+            $.when.apply($, files.map(function(f){ return $.getJSON("/api/file", { tier:"workspace", file:f }); }))
+             .done(function(){
+                var rs = files.length === 1 ? [arguments] : Array.prototype.slice.call(arguments);
+                var txt = rs.map(function(a, i){ var r = a[0]; return r.diff || ("(local 에 없는 새 파일) " + files[i]); }).join("\n");
+                $("#cmDiff").html(me.diffHtml(txt));
+             })
+             .fail(function(){ $("#cmDiff").text("미리보기를 불러오지 못했습니다."); });
+            me.openModal("#commitModal");
+            setTimeout(function(){ $("#cmMsg").focus(); }, 50);
+            return;
+        }
+        me.runDrag(src, dst, files, null);
+    },
+    aiCommitMsg: function(){
+        var me = this, $b = $("#cmAi");
+        if (!me.pending) return;
+        $b.prop("disabled", true).html('<span class="spinner"></span> 작성 중');
+        me.post("/api/commit_msg", { files: me.pending.files })
+          .done(function(r){ $("#cmMsg").val(r.message); })
+          .fail(function(x){ me.err(x); })
+          .always(function(){ $b.prop("disabled", false).html("✨ AI 메시지 제안"); });
+    },
+    commitGo: function(){
+        var p = this.pending; if (!p) return;
+        this.closeModal("#commitModal");
+        this.runDrag(p.src, p.dst, p.files, $.trim($("#cmMsg").val()));
+    },
+    runDrag: function(src, dst, files, message){
+        var me = this;
+        me.toast("실행 중 : " + DRAG_INFO[src + ">" + dst]);
+        $("#topbar").css("width","60%");
+        me.post("/api/drag", { src:src, dst:dst, files:files, message:message })
+          .done(function(r){
+            if (r.ok){ me.toast(r.msg, "ok"); }
+            else      { me.lastDrag = { src:src, dst:dst, files:files, result:r }; me.showFail(r); }
+          })
+          .fail(function(x){ me.err(x); })
+          .always(function(){
+            $("#topbar").css("width","100%"); setTimeout(function(){ $("#topbar").css({width:0}); }, 300);
+            me.state(false);
+          });
+    },
+
+    //-------------------------------------------------------------
+    // 실패 안내 : 원인 + [에이전트에게 맡기기] [충돌 화면] [pull]
+    //-------------------------------------------------------------
+    showFail: function(r){
+        var d = this.lastDrag;
+        $("#rmTitle").text(r.conflicts ? "⚔️ 충돌이 발생했어요" : (r.need_pull ? "⛔ 올리기가 거절됐어요" : "⚠️ 작업을 완료하지 못했어요"));
+        $("#rmSub").text(TIER_NAME[d.src] + " → " + TIER_NAME[d.dst]);
+        $("#rmMsg").addClass("err").text(r.msg);
+        $("#rmAgent").html("");
+        var acts = "";
+        if (r.need_pull) acts += '<button class="btn b" onclick="APP.closeModal(\'#resModal\');APP.runDrag(\'remote\',\'local\',[],null)">↓ 먼저 가져오기 (pull)</button>';
+        if (r.conflicts) acts += '<button class="btn r" onclick="APP.closeModal(\'#resModal\');APP.go(\'conflict\')">직접 충돌 해결하기</button>';
+        acts += '<button class="btn p" id="rmAgentBtn" onclick="APP.agentFix()">🤖 AI 에이전트에게 맡기기</button>';
+        $("#rmActs").html(acts);
+        this.openModal("#resModal");
+    },
+    agentFix: function(){
+        var me = this, $b = $("#rmAgentBtn");
+        $b.prop("disabled", true).html('<span class="spinner"></span> 에이전트가 해결 중...');
+        me.post("/api/drag/agent", me.lastDrag)
+          .done(function(r){
+            $("#rmTitle").text(r.ok ? "✅ 에이전트가 해결했어요" : "⚠️ 에이전트 작업 결과");
+            $("#rmMsg").removeClass("err").html('<div class="md">' + me.md(r.answer) + "</div>");
+            $("#rmAgent").html(me.toolLogHtml(r.logs));
+            $("#rmActs").html('<button class="btn g" onclick="APP.closeModal(\'#resModal\')">확인</button>');
+          })
+          .fail(function(x){ me.err(x); $b.prop("disabled", false).html("🤖 AI 에이전트에게 맡기기"); })
+          .always(function(){ me.state(false); });
+    },
+    toolLogHtml: function(logs){
+        if (!logs || !logs.length) return "";
+        return '<div class="tlog">' + logs.map(function(l){
+            return '<div class="' + (l.error ? "e" : "") + '" title="' + APP.esc(l.output) + '">'
+                 + (l.turn + 1) + ". " + APP.esc(l.name) + " " + APP.esc(JSON.stringify(l.input)) + "</div>";
+        }).join("") + "</div>";
+    }
+};
+
+//------------------ 이벤트 ------------------
+$(document).on("click", "a[data-page]", function(e){
+    e.preventDefault();
+    APP.go($(this).data("page"));
+});
+$(document).on("click", "#fmTabs button", function(){ APP.fileTab($(this).data("tab")); });
+$(document).on("keydown", "#cmMsg", function(e){ if (e.key === "Enter") APP.commitGo(); });
+$(document).on("click", ".dim", function(e){ if (e.target === this) APP.closeModal(this); });
+$(document).on("keydown", function(e){ if (e.key === "Escape") $(".dim.show").each(function(){ APP.closeModal(this); }); });
+window.addEventListener("popstate", function(e){
+    APP.go((e.state && e.state.page) || "{{ MYPAGE }}", false);
+});
+
+$(function(){
+    history.replaceState({page:"{{ MYPAGE }}"}, "", "?page={{ MYPAGE }}");
+    APP.go("{{ MYPAGE }}", false);
+    APP.state(true);
+});
+</script>
+</body>
+</html>

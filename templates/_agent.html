@@ -1,0 +1,122 @@
+<!--=================================================================
+  AI 에이전트 : 말로 시키면 3단 git 작업 수행 (Agent Loop) + git 실행 로그
+==================================================================-->
+<style>
+.atwo{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:start}
+.chat{display:flex;flex-direction:column;gap:14px;min-height:420px;max-height:640px;overflow:auto;padding:4px}
+.msg{max-width:88%;padding:14px 18px;border-radius:16px;line-height:1.7;font-size:15px}
+.msg.u{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.msg.a{align-self:flex-start;background:var(--bg);border-bottom-left-radius:4px}
+.msg.a .md p:first-child{margin-top:0}
+.msg.a .md p:last-child{margin-bottom:0}
+.msg .tl{margin-top:10px}
+.msg .tl summary{cursor:pointer;font-size:13px;color:var(--gray);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:18px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--ink2)}
+.chips button:hover{border-color:var(--green);color:var(--green-d)}
+.ask{display:flex;gap:8px}
+.ask textarea{flex:1;min-height:64px;max-height:200px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px;outline:none;resize:vertical}
+.ask textarea:focus{border-color:var(--green)}
+.ask .btn{height:auto;min-width:96px;justify-content:center}
+.ltable{width:100%;border-collapse:collapse;font-size:13px}
+.ltable th{text-align:left;color:var(--gray);font-weight:700;padding:8px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+.ltable td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.ltable td.c{font-family:var(--mono);word-break:break-all}
+.ltable tr.x td.c{color:var(--red)}
+.ltable .rp{color:var(--purple);font-weight:700;white-space:nowrap}
+.lwrap{max-height:640px;overflow:auto}
+@media(max-width:1100px){.atwo{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <div class="ptitle">
+    <div>
+      <h2>🤖 AI Git 에이전트</h2>
+      <p>git 명령을 몰라도 괜찮아요. 하고 싶은 일을 말로 적으면 에이전트가 3단 상태를 확인하고 대신 실행한 뒤 쉬운 말로 설명해 줍니다.</p>
+    </div>
+  </div>
+
+  <div class="atwo">
+    <div class="card">
+      <div class="chat" id="aChat">
+        <div class="msg a"><div class="md">안녕하세요! 무엇을 도와드릴까요?<br>예) "workspace 에서 고친 파일 전부 원격까지 올려줘", "올리기가 안 돼. 해결해줘"</div></div>
+      </div>
+      <div class="chips">
+        <button>지금 상태를 쉽게 설명해줘</button>
+        <button>workspace 에서 바뀐 파일 전부 원격까지 올려줘</button>
+        <button>원격의 최신 내용을 받아서 workspace 까지 반영해줘</button>
+        <button>충돌 났으면 양쪽 내용 합쳐서 해결하고 올려줘</button>
+        <button>최근 버전 이력 5개 보여줘</button>
+      </div>
+      <div class="ask">
+        <textarea id="aPrompt" placeholder="하고 싶은 일을 적어 주세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+        <button class="btn g" id="aSend" onclick="AG.send()">보내기</button>
+      </div>
+      <div class="help">에이전트는 기록을 지우는 위험한 명령(force push, reset --hard)은 쓰지 않습니다.</div>
+    </div>
+
+    <div class="card">
+      <h3>⌨️ git 실행 로그 <span class="tag">에이전트·드래그가 대신 실행한 명령</span>
+        <button class="btn sm" style="margin-left:auto" onclick="AG.clearLog()">비우기</button></h3>
+      <div class="lwrap">
+        <table class="ltable"><thead><tr><th>시각</th><th>저장소</th><th>명령</th></tr></thead><tbody id="aLog"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*===================================================================
+  AI 에이전트
+===================================================================*/
+var AG = {
+    busy: false,
+    add: function(cls, html){
+        var $m = $('<div class="msg ' + cls + '">').html(html);
+        $("#aChat").append($m).scrollTop($("#aChat")[0].scrollHeight);
+        return $m;
+    },
+    send: function(text){
+        var me = this;
+        text = $.trim(text || $("#aPrompt").val());
+        if (!text || me.busy) return;
+        me.busy = true;
+        $("#aPrompt").val("");
+        me.add("u", APP.esc(text));
+        var $w = me.add("a", '<span class="spinner dk"></span> 상태를 확인하고 작업하는 중...');
+        $("#aSend").prop("disabled", true);
+        APP.post("/api/agent", { prompt:text })
+           .done(function(r){
+                $w.html('<div class="md">' + APP.md(r.answer) + "</div>"
+                      + (r.logs && r.logs.length ? '<details class="tl"><summary>🔧 사용한 도구 ' + r.logs.length + "개</summary>" + APP.toolLogHtml(r.logs) + "</details>" : ""));
+           })
+           .fail(function(x){
+                $w.html('<span style="color:var(--red)">' + APP.esc((x.responseJSON && x.responseJSON.msg) || "에이전트 실행 실패") + "</span>");
+           })
+           .always(function(){
+                me.busy = false; $("#aSend").prop("disabled", false);
+                $("#aChat").scrollTop($("#aChat")[0].scrollHeight);
+                APP.state(false); me.loadLog();
+           });
+    },
+    loadLog: function(){
+        $.getJSON("/api/gitlog").done(function(r){
+            $("#aLog").html(r.logs.length ? r.logs.map(function(l){
+                return '<tr class="' + (l.ok ? "" : "x") + '" title="' + APP.esc(l.msg) + '"><td style="white-space:nowrap">' + APP.esc(l.time.slice(5)) + "</td>"
+                     + '<td class="rp">' + APP.esc(l.repo) + '</td><td class="c">' + (l.ok ? "" : "✘ ") + APP.esc(l.cmd) + "</td></tr>";
+            }).join("") : '<tr><td colspan="3" class="empty">아직 실행한 명령이 없습니다.</td></tr>');
+        });
+    },
+    clearLog: function(){
+        if (!confirm("실행 로그를 비울까요? (저장소 기록에는 영향 없음)")) return;
+        APP.post("/api/gitlog/clear").done(function(){ AG.loadLog(); });
+    }
+};
+
+$(document).on("click.page",   ".chips button", function(){ AG.send($(this).text()); });
+$(document).on("keydown.page", "#aPrompt", function(e){
+    if (e.key === "Enter" && !e.shiftKey && !e.originalEvent.isComposing){ e.preventDefault(); AG.send(); }
+});
+
+AG.loadLog();
+</script>
